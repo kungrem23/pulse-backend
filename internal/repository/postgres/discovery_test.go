@@ -61,7 +61,7 @@ func (f *discoveryFixture) user(t *testing.T, age int16, sex domain.Sex, hasProf
 		t.Fatal(err)
 	}
 	if hasProfile {
-		if _, err := f.profiles.Save(ctx, domain.Profile{UserID: user.ID, Name: "Анна", Age: int(age), Sex: sex, City: "Казань"}); err != nil {
+		if _, err := f.profiles.Save(ctx, domain.Profile{TextStatus: "approved", TextPolicyVersion: "2026-11-15.1", UserID: user.ID, Name: "Анна", Age: int(age), Sex: sex, City: "Казань"}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -114,7 +114,7 @@ func TestDiscoveryMutualFiltersWithPostgres(t *testing.T) {
 			caller := f.user(t, test.callerAge, test.callerSex, true, true, true)
 			candidate := f.user(t, test.candidateAge, test.candidateSex, true, true, true)
 			// Different cities are still compatible; city is not a filter.
-			if _, err := f.profiles.Save(context.Background(), domain.Profile{UserID: caller.ID, Name: "Борис", Age: int(test.callerAge), Sex: test.callerSex, City: "Москва"}); err != nil {
+			if _, err := f.profiles.Save(context.Background(), domain.Profile{TextStatus: "approved", TextPolicyVersion: "2026-11-15.1", UserID: caller.ID, Name: "Борис", Age: int(test.callerAge), Sex: test.callerSex, City: "Москва"}); err != nil {
 				t.Fatal(err)
 			}
 			f.preferences(t, caller.ID, test.callerMin, test.callerMax, test.callerWant)

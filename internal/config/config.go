@@ -14,6 +14,9 @@ import (
 const defaultJWTSecret = "change-me-in-production-at-least-32-bytes"
 
 type Config struct {
+	VAPIDPublicKey    string
+	VAPIDPrivateKey   string
+	VAPIDSubject      string
 	Environment       string
 	HTTPAddr          string
 	DatabaseURL       string
@@ -44,6 +47,7 @@ type PhotoStorageConfig struct {
 func Load() (Config, error) {
 	storageEndpoint := env("S3_ENDPOINT", "http://localhost:9000")
 	cfg := Config{
+		VAPIDPublicKey: os.Getenv("VAPID_PUBLIC_KEY"), VAPIDPrivateKey: os.Getenv("VAPID_PRIVATE_KEY"), VAPIDSubject: os.Getenv("VAPID_SUBJECT"),
 		Environment: env("APP_ENV", "local"),
 		HTTPAddr:    env("HTTP_ADDR", ":8080"),
 		JWTSecret:   env("JWT_SECRET", defaultJWTSecret),

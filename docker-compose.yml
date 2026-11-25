@@ -21,6 +21,9 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:-pulse}
       DB_NAME: ${DB_NAME:-pulse}
       DB_SSLMODE: disable
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-}
       JWT_SECRET: ${JWT_SECRET:-replace-with-a-random-secret-of-at-least-32-bytes}
       SHUTDOWN_TIMEOUT: ${SHUTDOWN_TIMEOUT:-10s}
       S3_ENDPOINT: http://minio:9000
@@ -53,6 +56,7 @@ services:
       - ./migrations/initial_001.sql:/docker-entrypoint-initdb.d/001_initial.sql:ro
       - ./migrations/decisions_002.sql:/docker-entrypoint-initdb.d/002_decisions.sql:ro
       - ./migrations/profile_age_003.sql:/docker-entrypoint-initdb.d/003_profile_age.sql:ro
+      - ./migrations/next_release_004.sql:/docker-entrypoint-initdb.d/004_next_release.sql:ro
     ports:
       - "${DB_PUBLISHED_PORT:-5432}:5432"
     restart: unless-stopped
@@ -73,15 +77,15 @@ services:
       - -ec
       - |
         test "$$(psql -X -Atqc "
-          SELECT count(*) = 3
+          SELECT count(*) = 4
           FROM schema_migrations
-          WHERE version IN ('initial_001', 'decisions_002', 'profile_age_003')
+          WHERE version IN ('initial_001', 'decisions_002', 'profile_age_003', 'next_release_004')
         ")" = "t"
         test "$$(psql -X -Atqc "
-          SELECT count(*) = 7
+          SELECT count(*) = 18
           FROM information_schema.tables
           WHERE table_schema = 'public'
-            AND table_name IN ('users', 'profiles', 'preferences', 'photos', 'swipes', 'matches', 'refresh_sessions')
+            AND table_name IN ('users', 'profiles', 'preferences', 'photos', 'swipes', 'matches', 'refresh_sessions', 'admins', 'admin_refresh_sessions', 'conversations', 'messages', 'conversation_reads', 'reports', 'admin_audit', 'notifications', 'push_subscriptions', 'outbox', 'push_deliveries')
         ")" = "t"
         test "$$(psql -X -Atqc "
           SELECT data_type = 'uuid'

@@ -7,6 +7,7 @@ cd "$repository_root"
 project_name=pulse-backend-t01-test
 compose_files="-f docker-compose.yml -f docker-compose.test.yml"
 legacy_log=$(mktemp "${TMPDIR:-/tmp}/pulse-legacy-guard.XXXXXX")
+vapid_file=$(mktemp "${TMPDIR:-/tmp}/pulse-vapid.XXXXXX")
 readiness_body=$(mktemp "${TMPDIR:-/tmp}/pulse-readiness.XXXXXX")
 
 compose() {
@@ -16,7 +17,7 @@ compose() {
 
 cleanup() {
     compose down --volumes --remove-orphans >/dev/null 2>&1 || true
-    rm -f "$legacy_log" "$readiness_body"
+    rm -f "$legacy_log" "$readiness_body" "$vapid_file"
 }
 trap cleanup EXIT INT TERM
 
@@ -24,6 +25,12 @@ trap cleanup EXIT INT TERM
 # pulse-backend volumes and any user database are never addressed here.
 cleanup
 trap cleanup EXIT INT TERM
+
+go run ./cmd/vapid-keygen "$vapid_file" >/dev/null
+set -a
+. "$vapid_file"
+VAPID_SUBJECT=mailto:test@example.test
+set +a
 
 compose config --quiet
 compose up --build --detach

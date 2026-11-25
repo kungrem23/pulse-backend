@@ -6,6 +6,7 @@ import "time"
 // and, together with Profile.UserID, forms its pagination position. Photo keys
 // must be converted to URLs before returning an application/API result.
 type DiscoveryCandidate struct {
+	PageID    string
 	Profile   Profile
 	Photos    []Photo
 	CreatedAt time.Time

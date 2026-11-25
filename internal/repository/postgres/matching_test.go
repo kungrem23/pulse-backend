@@ -53,7 +53,7 @@ func (f matchingFixture) createUser(t *testing.T, spec matchtest.UserSpec, noPro
 	}
 	profiles := postgres.NewProfileRepository(f.pool)
 	if !noProfile {
-		_, err = profiles.Save(ctx, domain.Profile{UserID: user.ID, Name: spec.Name, Age: spec.Age, Sex: spec.Sex, City: spec.City, Bio: spec.Bio})
+		_, err = profiles.Save(ctx, domain.Profile{TextStatus: "approved", TextPolicyVersion: "2026-11-15.1", UserID: user.ID, Name: spec.Name, Age: spec.Age, Sex: spec.Sex, City: spec.City, Bio: spec.Bio})
 		if err != nil {
 			t.Fatal(err)
 		}

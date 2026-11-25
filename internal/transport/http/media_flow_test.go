@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"github.com/kungrem23/pulse-backend/internal/textpolicy"
+	httpapi "github.com/kungrem23/pulse-backend/internal/transport/http"
 	"image"
 	"image/png"
 	"io"
@@ -177,7 +179,7 @@ func TestPhotoHTTPFlowAndConcurrentPositions(t *testing.T) {
 	storage := &photoFlowStorage{objects: make(map[string][]byte)}
 	router := NewRouter(Dependencies{
 		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Auth: photoFlowAuth{},
-		Media: appmedia.NewService(photos, storage), Profile: appprofile.NewService(photoFlowProfiles{}, photos, storage),
+		Media: appmedia.NewService(photos, storage), Profile: appprofile.NewService(photoFlowProfiles{}, photos, storage, textpolicy.Default()),
 	})
 	request := func(req *http.Request, want int) *httptest.ResponseRecorder {
 		t.Helper()

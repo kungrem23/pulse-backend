@@ -2,6 +2,7 @@ package profile
 
 import (
 	"errors"
+	"github.com/kungrem23/pulse-backend/internal/domain"
 	"net/http"
 
 	appprofile "github.com/kungrem23/pulse-backend/internal/app/profile"
@@ -61,6 +62,8 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case errors.As(err, &validation):
 			httpx.ValidationFailed(w, validation.Field, validation.Message)
+		case errors.Is(err, domain.ErrContentRejected):
+			httpx.ErrorCode(w, 422, "content_rejected", domain.ErrContentRejected.Error())
 		case errors.Is(err, appprofile.ErrUserNotFound):
 			httpx.Error(w, http.StatusUnauthorized, "authentication required")
 		default:
@@ -119,6 +122,8 @@ func (h *Handler) SetSleep(w http.ResponseWriter, r *http.Request) {
 func writeError(w http.ResponseWriter, err error) {
 	var validation *appprofile.ValidationError
 	switch {
+	case errors.Is(err, domain.ErrContentRejected):
+		httpx.ErrorCode(w, 422, "content_rejected", domain.ErrContentRejected.Error())
 	case errors.As(err, &validation):
 		httpx.ValidationFailed(w, validation.Field, validation.Message)
 	case errors.Is(err, appprofile.ErrProfileRequired):

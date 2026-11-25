@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -32,8 +33,8 @@ JOIN users u ON u.id <> me.id
 JOIN profiles p ON p.user_id = u.id
 JOIN preferences theirs ON theirs.user_id = u.id
 WHERE me.id = $1::uuid
-  AND NOT me.is_blocked AND NOT mp.is_sleeping
-  AND NOT u.is_blocked AND NOT p.is_sleeping
+  AND NOT me.is_blocked AND NOT mp.is_sleeping AND NOT mp.admin_hidden AND mp.text_status='approved'
+  AND NOT u.is_blocked AND NOT p.is_sleeping AND NOT p.admin_hidden AND p.text_status='approved'
   AND u.age BETWEEN mine.min_age AND mine.max_age
   AND (mine.sex = 'any' OR mine.sex = p.sex)
   AND me.age BETWEEN theirs.min_age AND theirs.max_age
@@ -59,7 +60,8 @@ ORDER BY user_id, position ASC
 )
 
 type DiscoveryRepository struct {
-	pool *pgxpool.Pool
+	likes bool
+	pool  *pgxpool.Pool
 }
 
 var _ domain.DiscoveryRepository = (*DiscoveryRepository)(nil)
@@ -90,7 +92,17 @@ func (r *DiscoveryRepository) Feed(ctx context.Context, userID string, page doma
 	if page.After != nil {
 		afterTime, afterID = page.After.CreatedAt.UTC(), page.After.ID
 	}
-	rows, err := tx.Query(ctx, discoveryCandidatesQuery, userID, afterTime, afterID, page.Limit+1)
+	query := discoveryCandidatesQuery
+	if r.likes {
+		query = strings.Replace(query, "u.created_at\nFROM users me", "incoming.created_at\nFROM swipes incoming JOIN users me ON me.id=incoming.to_user_id", 1)
+		query = strings.Replace(query, "JOIN users u ON u.id <> me.id", "JOIN users u ON u.id = incoming.from_user_id AND incoming.is_like", 1)
+		query = strings.ReplaceAll(query, "(u.created_at, u.id)", "(incoming.created_at, incoming.id)")
+		query = strings.ReplaceAll(query, "ORDER BY u.created_at DESC, u.id DESC", "ORDER BY incoming.created_at DESC, incoming.id DESC")
+		query = strings.Replace(query, "SELECT u.id::text,", "SELECT incoming.id::text, u.id::text,", 1)
+	} else {
+		query = strings.Replace(query, "SELECT u.id::text,", "SELECT u.id::text, u.id::text,", 1)
+	}
+	rows, err := tx.Query(ctx, query, userID, afterTime, afterID, page.Limit+1)
 	if err != nil {
 		return domain.PageResult[domain.DiscoveryCandidate]{}, fmt.Errorf("get feed: candidates: %w", err)
 	}
@@ -98,7 +110,7 @@ func (r *DiscoveryRepository) Feed(ctx context.Context, userID string, page doma
 	for rows.Next() {
 		var candidate domain.DiscoveryCandidate
 		var sex string
-		err := rows.Scan(&candidate.Profile.UserID, &candidate.Profile.Name, &candidate.Profile.Bio,
+		err := rows.Scan(&candidate.PageID, &candidate.Profile.UserID, &candidate.Profile.Name, &candidate.Profile.Bio,
 			&candidate.Profile.Age, &sex, &candidate.Profile.City, &candidate.CreatedAt)
 		if err != nil {
 			rows.Close()
@@ -168,4 +180,8 @@ func loadDiscoveryPhotos(ctx context.Context, tx pgx.Tx, candidates []domain.Dis
 		}
 	}
 	return nil
+}
+
+func NewLikesRepository(pool *pgxpool.Pool) *DiscoveryRepository {
+	return &DiscoveryRepository{pool: pool, likes: true}
 }

@@ -7,8 +7,13 @@ DECLARE
     generated_id UUID;
 BEGIN
     IF (SELECT count(*) FROM schema_migrations
-        WHERE version IN ('initial_001', 'decisions_002', 'profile_age_003')) <> 3 THEN
-        RAISE EXCEPTION 'expected all three schema migrations';
+        WHERE version IN ('initial_001', 'decisions_002', 'profile_age_003', 'next_release_004')) <> 4 THEN
+        RAISE EXCEPTION 'expected all four schema migrations';
+    END IF;
+
+    IF (SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_name IN
+        ('admins','admin_refresh_sessions','conversations','messages','conversation_reads','reports','admin_audit','notifications','push_subscriptions','outbox','push_deliveries')) <> 11 THEN
+        RAISE EXCEPTION 'next-release tables missing';
     END IF;
 
     IF EXISTS (

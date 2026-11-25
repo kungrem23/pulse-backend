@@ -20,3 +20,9 @@ var (
 	ErrSelfSwipe            = errors.New("cannot swipe yourself")
 	ErrCandidateUnavailable = errors.New("candidate is unavailable")
 )
+
+var (
+	ErrContentRejected = errors.New("Измените недопустимый текст и повторите попытку")
+	ErrForbidden       = errors.New("operation forbidden")
+	ErrValidation      = errors.New("invalid input")
+)

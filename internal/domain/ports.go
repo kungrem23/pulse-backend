@@ -110,3 +110,9 @@ type PhotoStorage interface {
 	Delete(context.Context, string) error
 	URL(context.Context, string) (string, error)
 }
+
+// TextPolicy must fail closed when its dictionary is invalid or unavailable.
+type TextPolicy interface {
+	Check(string) error
+	Version() string
+}

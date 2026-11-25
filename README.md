@@ -1,181 +1,141 @@
 # Pulse backend
 
-Бэкенд сервиса знакомств Pulse. Сейчас разрабатывается MVP: регистрация по
-email/паролю, анкета с проверкой 18+, фотографии, взаимные фильтры, лента,
-свайпы и список мэтчей.
-Чат, прекращение общения, модерация, поддержка и уведомления относятся к
-следующим релизам.
+Сервер сервиса знакомств 18+: регистрация, анкеты/фото, взаимные фильтры,
+входящие лайки, мэтчи, чат, поддержка и административное API. Следующий серверный
+релиз подключён в `cmd/api`: локальная словарная проверка, WebSocket, уведомления,
+outbox и encrypted Web Push. Frontend и service worker создаёт другая команда.
 
-Правила для AI-агента находятся в [AGENTS.md](AGENTS.md). Начальная точка
-подробной документации — [AI/README.md](AI/README.md). Решения владельца от
-12–13 октября 2026 года записаны в [AI/DECISIONS.md](AI/DECISIONS.md) и имеют
-приоритет над первоначальными документами требований.
+Контракты и инструкции:
 
-Текущий `.gitignore` исключает `AGENTS.md` и `AI/`: инструкции доступны локально
-и не появятся на другой машине после обычного clone без отдельной передачи.
+- [OpenAPI 0.3.0](api/openapi.yaml) — HTTP DTO, права, ошибки и статусы операций.
+- [Передача frontend-команде](docs/FRONTEND_INTEGRATION.md) — endpoints, сессии,
+  blocked support, примеры, миграции, bootstrap, VAPID и браузерная интеграция.
+- [Realtime v1](api/realtime-v1.md) — tickets, кадры, аудитория и REST catch-up.
+- [Словарная проверка](docs/TEXT_POLICY.md) — правила, расширение и rollout scan.
+- Локальные инструкции [AGENTS.md](AGENTS.md) и контекст [AI/README.md](AI/README.md)
+  исключены `.gitignore` и требуют отдельной передачи на другую машину.
 
-Общие интерфейсы и разделение T08–T12 между двумя разработчиками описаны в
-[docs/PARALLEL_MVP.md](docs/PARALLEL_MVP.md); этот документ хранится в Git.
+## Правила и устройство
 
-## Текущее состояние
+Регистрация только по email/password. Возраст 18–120 обязателен при анкете,
+хранится единожды в nullable users.age; даты рождения нет. City обязателен,
+но не является фильтром. Пол male/female, предпочтение male/female/any.
+До пяти JPEG/PNG/WebP по 10 MiB, с проверкой реального декодирования и размеров.
+В API выдаются подписанные URL, приватные ключи объектов остаются на сервере.
 
-Работают health checks и базовые logging/recovery/metrics middleware. Написаны
-сервисы и HTTP-обработчики auth/session, анкеты/preferences/sleep, фото, ленты,
-свайпов и списка мэтчей;
-приватные маршруты защищены user access JWT, зависимости собраны в `cmd/api`.
-PostgreSQL-запросы реализованы: регистрация, сессии, анкеты, фото, лента,
-свайпы и список мэтчей работают с реальной БД. Все 30 запросов репозиториев
-и 8 запросов тестовых данных собраны с пояснениями в
-[docs/SQL_QUERIES.md](docs/SQL_QUERIES.md).
+Feed/likes/swipe используют взаимные фильтры и исключают недоступные, скрытые,
+непроверенные и уже оценённые анкеты, а также всех бывших match-партнёров.
+Swipe/match/conversation/outbox атомарны; пара уникальна навсегда. Сообщения
+1–2000 Unicode code points, reply внутри своего диалога, повтор по client_message_id
+идемпотентен. Close сохраняет историю и запрещает запись. Block сохраняет пары,
+отзывает сессии и оставляет новый ограниченный login для поддержки. Admin не
+имеет доступа к dating history. Текстовая проверка локальная; модерации фото нет.
 
-На изолированных PostgreSQL 18 и MinIO прошёл полный прогон
-`go test -count=1 -race -tags=integration ./...`. Проверены взаимные фильтры,
-исключения, keyset pagination, конкурентные refresh/загрузки/встречные лайки,
-ownership и HTTP-сценарий регистрация → анкета/preferences → фото → лента →
-взаимный мэтч → refresh/logout. Фото из ленты и списка пар доступны по
-подписанным URL реального S3-адаптера.
+HTTP → app → domain/ports; PostgreSQL/S3/push реализуют порты, конкретные
+зависимости собираются в cmd/api. Новые сценарии — internal/app/release;
+internal/app/identity проверяет живые user/admin sessions, internal/app/delivery
+доставляет outbox. JWT/bcrypt — internal/security, tickets/hub — internal/realtime,
+Web Push/SSRF — internal/push. Все SQL находятся в internal/repository/postgres.
 
-Для обычных PostgreSQL-тестов задайте `PULSE_TEST_DATABASE_URL` отдельного
-тестового сервера с правом CREATE DATABASE. Для tagged S3-тестов нужны
-`S3_ENDPOINT`, `S3_PUBLIC_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`
-изолированного MinIO с созданным bucket. Без этих настроек соответствующие
-интеграционные тесты пропускаются. Команды и ограничения — в справочнике SQL.
+## Настройка и запуск
 
-Все операции MVP в OpenAPI помечены `implemented`. Чат, закрытие мэтча и
-модерация остаются отложенными `501`-операциями. Полная приёмка MVP ещё требует
-frontend QA, измерений скорости и оставшихся сценариев отказов/перезапуска;
-подробности — [AI/STATUS.md](AI/STATUS.md).
+Нужны Docker/Compose v2 и Go для локальных команд. `.env.example` описывает
+переменные; существующий `.env` не перезаписывайте и не публикуйте. Compose читает
+его для подстановки, Go на хосте самостоятельно `.env` не загружает.
 
-## Структура
+DB_HOST/PORT/USER/PASSWORD/NAME/SSLMODE задаются отдельно; DATABASE_URL входной
+переменной не является. В Compose DB_HOST=db, S3_ENDPOINT=http://minio:9000.
+S3_PUBLIC_ENDPOINT должен быть доступен браузеру; по умолчанию localhost и
+S3_PUBLISHED_PORT (9000). Readiness проверяет PostgreSQL и bucket MinIO.
+Примерные credentials из .env.example предназначены только для local/test.
 
-```text
-cmd/api/                       сборка зависимостей и graceful shutdown
-internal/app/                  сценарии приложения и интерфейсы сервисов
-  auth/                        регистрация, вход и lifecycle сессий
-  adminauth/                   заготовка авторизации администратора после MVP
-  profile/                     анкета и предпочтения
-  media/                       фотографии
-  discovery/                   лента рекомендаций
-  matching/                    свайпы и мэтчи
-  chat/                        будущие отдельные диалоги
-  moderation/                  будущие жалобы и действия администратора
-internal/domain/               сущности, ограничения и порты хранения
-internal/repository/postgres/  PostgreSQL-запросы и транзакции
-internal/storage/s3/           S3-адаптер фотографий и интеграционный тест
-internal/platform/database/    создание пула подключений PostgreSQL
-internal/security/             bcrypt и JWT
-internal/transport/http/       HTTP-адаптеры, DTO, маршруты и middleware
-api/openapi.yaml               целевой контракт API
-migrations/                    историческая и согласованная MVP-схема
-AI/                            контекст и инструкции для дальнейшей разработки
+Перед первым запуском один раз создайте постоянные VAPID keys:
+
+```sh
+go run ./cmd/vapid-keygen /private/path/pulse-vapid.env
 ```
 
-## Основные правила
+Команда пишет новый файл с правами 0600, не печатает ключи и не перезаписывает
+существующий. Без вывода содержимого загрузите VAPID_PUBLIC_KEY/VAPID_PRIVATE_KEY
+в окружение или свой secret manager; задайте VAPID_SUBJECT (mailto:contact либо
+HTTPS contact URL). Не добавляйте сгенерированный файл в Git. Некорректная VAPID
+конфигурация останавливает запуск. Ключи сохраняются между перезапусками.
 
-- UUID для идентификаторов сущностей. Go module: `github.com/kungrem23/pulse-backend`.
-- Регистрация только по email и паролю; возраст 18–120 обязателен при создании
-  анкеты. До анкеты users.age = NULL. Дата рождения не собирается.
-- `city` обязателен; пол анкеты — `male` или `female`, предпочтение — одно из
-  `male`, `female`, `any`.
-- Описание до 500 символов; не более 5 фотографий JPEG/PNG/WebP по 10 MiB
-  (10 485 760 байт). В БД хранится ключ объекта, в API выдаётся URL.
-- Лента учитывает фильтры обоих людей и исключает самого пользователя,
-  спящие/заблокированные/незавершённые анкеты, оценённые анкеты и все мэтчи.
-- Сохранение свайпа и создание единственного мэтча для пары атомарны.
-  Повторный мэтч невозможен, в том числе после прекращения общения.
-- После MVP отдельный диалог создаётся для мэтча; сообщения до 2000 символов.
-  Закрытие сохраняет историю для участников и навсегда запрещает новые сообщения.
-- Пароли — bcrypt; сессии, refresh rotation/logout и ошибки — по OpenAPI.
+CORS_ALLOWED_ORIGINS — точные HTTP(S) origins через запятую, например
+http://localhost:5173; без wildcard/credentials. Этот же список разрешает WS
+Origin; пустой список запрещает browser WS. Для удалённого браузера нужны HTTPS/WSS.
+Auth limiter локален для процесса/IP: defaults 30 запросов/минуту на auth-маршрут,
+100000 ключей; переменные AUTH_RATE_LIMIT_*. X-Forwarded-For не считается доверенным.
+За proxy клиенты делят бюджет IP proxy до отдельной настройки доверенных адресов.
 
-## Локальная конфигурация
-
-Для запуска нужны Docker Engine и Docker Compose v2. Значений по
-умолчанию достаточно для local-стенда. Для своих настроек скопируйте
-`.env.example` в `.env`; существующий `.env` не перезаписывайте. Compose
-читает этот файл для подстановки; Go-приложение на хосте само `.env` не
-загружает.
-
-Подключение к базе задаётся отдельными `DB_HOST`, `DB_PORT`, `DB_USER`,
-`DB_PASSWORD`, `DB_NAME`, `DB_SSLMODE`. `DATABASE_URL` не является входной
-переменной. В Compose host базы — `db`, endpoint хранилища —
-`http://minio:9000`; при запуске Go на хосте используйте `localhost`.
-Примерные credentials предназначены только для local/test.
-
-Для хранилища используются `S3_ENDPOINT`, `S3_PUBLIC_ENDPOINT`, `S3_BUCKET`,
-`S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_REGION` и `S3_PRESIGN_TTL`.
-`S3_ENDPOINT` доступен самому backend, а `S3_PUBLIC_ENDPOINT` должен быть
-доступен frontend: адаптер подписывает URL для него. Compose передаёт
-`S3_PUBLIC_ENDPOINT`, по умолчанию `http://localhost:<S3_PUBLISHED_PORT>`
-(порт 9000). Readiness проверяет и
-PostgreSQL, и наличие настроенного bucket.
-
-`CORS_ALLOWED_ORIGINS` — точные origins через запятую; пустое значение выключает
-CORS, wildcard и credentials запрещены. Например, для frontend:
-`http://localhost:5173`. Auth ограничивается отдельно на каждый маршрут и IP
-соединения: технические defaults `AUTH_RATE_LIMIT_REQUESTS=30`,
-`AUTH_RATE_LIMIT_WINDOW=1m`, `AUTH_RATE_LIMIT_MAX_KEYS=100000`.
-Лимитер локален для процесса и не доверяет `X-Forwarded-For`; за reverse proxy
-клиенты делят бюджет IP прокси. Пороги можно переопределить в окружении.
-
-```bash
+```sh
 docker compose up --build --detach
 curl --fail http://localhost:8080/health/live
 curl --fail http://localhost:8080/health/ready
 ```
 
-Доступны API `http://localhost:8080`, PostgreSQL `localhost:5432`, S3 API
-`http://localhost:9000` и MinIO Console `http://localhost:9001`. `db-schema` и
-`minio-init` должны завершиться с кодом 0. Остановка без удаления
-данных: `docker compose down`.
+API — localhost:8080, PostgreSQL — localhost:5432, S3 — localhost:9000, MinIO Console —
+localhost:9001. db-schema/minio-init должны завершиться с кодом 0. Остановка с
+сохранением данных: `docker compose down`. При запуске не удаляйте volumes.
 
-## Миграции
+Bootstrap admin на явно выбранной DB_* базе:
+`go run ./cmd/admin-bootstrap operator`. Пароль передаётся через stdin, не аргумент
+команды; пример скрытого ввода для zsh приведён в FRONTEND_INTEGRATION. Admin login,
+refresh/logout используют отдельные реальные серверные sessions.
 
-`initial_001.sql` — сохранённая историческая схема. `decisions_002.sql`
-заменяет только её пустые таблицы согласованной MVP-схемой. На новом
-Compose volume файлы применяются как `initial_001 → decisions_002 → profile_age_003`;
-`db-schema` проверяет результат до старта API.
+## Миграции и прежний volume
 
-Если есть хотя бы одна legacy-запись, миграция завершается ошибкой
-без изменения данных. Не удаляйте volume и не обходите guard: нужен
-отдельный согласованный перенос. Для не-Compose пустой базы порядок явный:
+Пустая база: initial_001 → decisions_002 → profile_age_003 → next_release_004.
+Compose initdb применяет файлы только к новому пустому volume; db-schema требует
+все четыре версии и таблицы нового релиза. Исторические миграции не переписываются.
+Непустую legacy bigint-базу decisions_002 по-прежнему отклоняет: нужен отдельный
+согласованный перенос, guard не обходить.
 
-```bash
-psql -X -v ON_ERROR_STOP=1 -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -f migrations/initial_001.sql
-psql -X -v ON_ERROR_STOP=1 -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -f migrations/decisions_002.sql
-psql -X -v ON_ERROR_STOP=1 -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -f migrations/profile_age_003.sql
+Для существующей UUID-базы с первыми тремя версиями подготовьте резервную копию,
+явно выберите подключение и остановите старые процессы записи. Однократно примените
+только новую миграцию, например для выбранной Compose-БД:
+
+```sh
+docker compose exec -T db sh -c 'exec psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < migrations/next_release_004.sql
 ```
 
-`profile_age_003.sql` снимает NOT NULL с users.age, сохраняя CHECK 18–120
-и все существующие данные. Для БД с уже применённой `decisions_002` нужно
-однократно применить только новую миграцию перед запуском обновлённого backend.
-Инициализация Compose не применяет новые файлы к существующему volume.
-Для выбранной локальной Compose-БД:
+Она сохраняет существующие записи и создаёт один dating conversation на каждый
+active/closed match без событий новых мэтчей. Сверка полноты/backfill и порядок
+включения — в FRONTEND_INTEGRATION. Если profile_age_003 ещё отсутствует, сначала
+примените её отдельно; повторно применённые версии не запускать.
 
-```bash
-docker compose exec -T db sh -c 'exec psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < migrations/profile_age_003.sql
-```
+При запуске backend выполняет возобновляемый scan анкет по текущему словарю,
+сохраняя тексты/аккаунты/admin_hidden. Непроверенные анкеты не публикуются.
+Явная команда — `go run ./cmd/profile-scan` с заранее выбранными DB_*.
+Общего migration runner, deployment, CI, мониторинга и down-миграций нет.
 
-Затем пересоберите и перезапустите backend. `db-schema` требует все три версии.
-Повторное применение миграции завершается ошибкой; исторические миграции
-не запускать повторно. Для другой БД сначала явно выберите целевое подключение.
+## Проверки и границы приёмки
 
-Порядок работы с существующей БД — [AI/DATABASE.md](AI/DATABASE.md). Общий
-runner для непустых баз и rollback/down-миграции не реализованы.
-
-## Проверки
-
-```bash
+```sh
+gofmt -w cmd internal
 go test ./...
 go vet ./...
 docker compose config --quiet
 docker compose -f docker-compose.yml -f docker-compose.test.yml config --quiet
-./scripts/verify-environment.sh
+python3 scripts/verify-next-release.py
 git diff --check
 ```
 
-`verify-environment.sh` использует только изолированный Compose-проект
-`pulse-backend-t01-test`, проверяет build/runtime, health, SQL-инварианты,
-реальные put/get/delete через S3-адаптер, безопасную реакцию readiness на
-отказ MinIO, сохранность PostgreSQL/MinIO после restart и legacy guard, затем
-удаляет этот тестовый проект с volumes. Проходящие проверки T01/T07 не означают
-готовность HTTP-управления фотографиями: оно относится к T08.
+verify-next-release создаёт свои PostgreSQL/MinIO и volumes со случайными именами
+и свободными фиксированными портами. Выполняет полный race/integration и затем
+отдельный настоящий cmd/api + restart PostgreSQL/MinIO. Проверяются сообщения,
+фото, ограничения и восстановление outbox; finally удаляет только свои ресурсы.
+Migrations проверяются и на непустой UUID-базе, включая повтор backfill.
+
+Для ручного запуска PostgreSQL tests требуется PULSE_TEST_DATABASE_URL отдельного
+сервера с правом CREATE DATABASE. Для tagged S3 tests нужны S3_* изолированного
+MinIO с существующим bucket. Без настроек эти тесты пропускаются; используйте
+указанный script, чтобы проверки действительно выполнились. Дополнительный
+scripts/verify-environment.sh проверяет изолированный Compose build/runtime,
+health, MinIO failure/recovery, SQL-инварианты и legacy guard.
+
+Push проверен на уровне серверного encrypted протокола/fake push-службы,
+повторов, lease, истёкших подписок и SSRF. Реальная браузерная доставка,
+service worker, notificationclick и desktop frontend QA требуют совместной
+приёмки с frontend-командой. Браузерная доставка пока не объявлена проверенной.
+Цели скорости карточки/онбординга на пользовательском стенде не измерены.

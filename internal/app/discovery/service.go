@@ -23,17 +23,18 @@ type Service interface {
 }
 
 type service struct {
+	scope      pagination.Scope
 	candidates domain.DiscoveryRepository
 	states     domain.SearchStateRepository
 	storage    domain.PhotoStorage
 }
 
 func NewService(candidates domain.DiscoveryRepository, states domain.SearchStateRepository, storage domain.PhotoStorage) Service {
-	return &service{candidates: candidates, states: states, storage: storage}
+	return &service{scope: pagination.Feed, candidates: candidates, states: states, storage: storage}
 }
 
 func (s *service) Feed(ctx context.Context, userID string, request domain.PageRequest) (domain.Page[Candidate], error) {
-	query, err := pagination.Parse(request, pagination.Feed, userID)
+	query, err := pagination.Parse(request, s.scope, userID)
 	if err != nil {
 		return domain.Page[Candidate]{}, err
 	}
@@ -54,7 +55,12 @@ func (s *service) Feed(ctx context.Context, userID string, request domain.PageRe
 	page := domain.Page[Candidate]{Items: make([]Candidate, 0, len(result.Items))}
 	if result.HasMore {
 		last := result.Items[len(result.Items)-1]
-		page.NextCursor, err = pagination.Encode(domain.PagePosition{CreatedAt: last.CreatedAt, ID: last.Profile.UserID}, pagination.Feed, userID)
+		page.NextCursor, err = pagination.Encode(domain.PagePosition{CreatedAt: last.CreatedAt, ID: func() string {
+			if last.PageID != "" {
+				return last.PageID
+			}
+			return last.Profile.UserID
+		}()}, s.scope, userID)
 		if err != nil {
 			// A bad repository position is an internal error, not the client's cursor.
 			return domain.Page[Candidate]{}, fmt.Errorf("encode repository feed position: %v", err)
@@ -72,4 +78,8 @@ func (s *service) Feed(ctx context.Context, userID string, request domain.PageRe
 		page.Items = append(page.Items, candidate)
 	}
 	return page, nil
+}
+
+func NewLikesService(candidates domain.DiscoveryRepository, states domain.SearchStateRepository, storage domain.PhotoStorage) Service {
+	return &service{scope: "likes", candidates: candidates, states: states, storage: storage}
 }

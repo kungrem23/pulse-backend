@@ -19,7 +19,7 @@ const searchStateByUserIDQuery = `
 SELECT u.is_blocked,
        COALESCE(char_length(btrim(p.name)) BETWEEN 1 AND 100
            AND u.age BETWEEN 18 AND 120 AND p.sex IN ('male', 'female')
-           AND char_length(btrim(p.city)) BETWEEN 1 AND 100, false),
+           AND char_length(btrim(p.city)) BETWEEN 1 AND 100 AND NOT p.admin_hidden AND p.text_status='approved', false),
        COALESCE(pr.min_age BETWEEN 18 AND 120 AND pr.max_age BETWEEN 18 AND 120
            AND pr.min_age <= pr.max_age AND pr.sex IN ('male', 'female', 'any'), false),
        (SELECT count(*)::int FROM photos ph WHERE ph.user_id = u.id),

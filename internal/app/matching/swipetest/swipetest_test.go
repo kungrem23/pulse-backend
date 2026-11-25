@@ -83,7 +83,8 @@ func (r *memoryRepository) Save(_ context.Context, from, to string, isLike bool)
 	if !isLike || !r.swipes[[2]string{to, from}] {
 		return nil, nil
 	}
-	match := domain.Match{
+	conversation := uuid.NewString()
+	match := domain.Match{ConversationID: &conversation,
 		ID: uuid.NewString(), Person1ID: pair[0], Person2ID: pair[1], Status: "active", CreatedAt: time.Now(),
 	}
 	r.matches[pair] = match

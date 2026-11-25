@@ -319,7 +319,7 @@ func checkMatch(t *testing.T, match domain.Match, a, b string) {
 	if match.Person1ID != first || match.Person2ID != second {
 		t.Errorf("pair must be ordered (%s, %s), got (%s, %s)", first, second, match.Person1ID, match.Person2ID)
 	}
-	if match.Status != "active" || match.ConversationID != nil || match.CreatedAt.IsZero() {
+	if match.Status != "active" || match.ConversationID == nil || match.CreatedAt.IsZero() {
 		t.Errorf("unexpected new match %s", fmt.Sprintf("%+v", match))
 	}
 }

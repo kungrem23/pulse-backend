@@ -20,7 +20,7 @@ import (
 // optional photo id::text, user_id::text, object_key, position.
 // LIMIT match rows, not one-to-many photo rows. Do not require a conversation.
 const matchesByUserIDQuery = `
-SELECT m.id::text, m.person1_id::text, m.person2_id::text, m.status, m.created_at,
+SELECT (SELECT id::text FROM conversations WHERE match_id=m.id), m.id::text, m.person1_id::text, m.person2_id::text, m.status, m.created_at,
        p.user_id::text, p.name, p.bio, u.age, p.sex, p.city, p.is_sleeping,
        ph.id::text, ph.user_id::text, ph.object_key, ph.position
 FROM matches m
@@ -65,7 +65,7 @@ func (r *MatchRepository) ListByUserID(ctx context.Context, userID string, page 
 		var sex string
 		var photoID, photoOwner, key *string
 		var position *int16
-		err := rows.Scan(&entry.Match.ID, &entry.Match.Person1ID, &entry.Match.Person2ID, &entry.Match.Status, &entry.Match.CreatedAt,
+		err := rows.Scan(&entry.Match.ConversationID, &entry.Match.ID, &entry.Match.Person1ID, &entry.Match.Person2ID, &entry.Match.Status, &entry.Match.CreatedAt,
 			&entry.Partner.UserID, &entry.Partner.Name, &entry.Partner.Bio, &entry.Partner.Age, &sex, &entry.Partner.City, &entry.Partner.IsSleeping,
 			&photoID, &photoOwner, &key, &position)
 		if err != nil {
@@ -91,4 +91,8 @@ func (r *MatchRepository) ListByUserID(ctx context.Context, userID string, page 
 		result.Items = result.Items[:page.Limit]
 	}
 	return result, nil
+}
+
+func (r *MatchRepository) Close(ctx context.Context, user, id string) error {
+	return (&ReleaseRepository{pool: r.pool}).Close(ctx, user, id)
 }

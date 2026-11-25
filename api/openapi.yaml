@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
   title: Pulse API
-  version: 0.2.0
-  x-current-release: mvp
+  version: 0.3.0
+  x-current-release: next
   license:
     name: Proprietary
     identifier: LicenseRef-Proprietary
@@ -14,7 +14,7 @@ info:
     Administrative notifications are not part of dating conversations.
     MVP includes authentication and session lifecycle, profiles, photos,
     preferences, discovery, swipes, and match lists. Chat, match closure, and
-    moderation are later releases. A pair can match only once, even after closure.
+    moderation are implemented in this server release. A pair can match only once, even after closure.
     Release annotations describe scope, not implementation completeness.
     JSON request bodies require Content-Type application/json (optional UTF-8
     charset) and at most 16 KiB. Unsupported or missing Content-Type, unknown
@@ -65,7 +65,18 @@ paths:
                 $ref: "#/components/schemas/HealthResponse"
         "429":
           $ref: "#/components/responses/TooManyRequests"
-
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
   /health/ready:
     get:
       tags: [Health]
@@ -91,7 +102,18 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "429":
           $ref: "#/components/responses/TooManyRequests"
-
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
   /api/v1/auth/register:
     post:
       tags: [Auth]
@@ -124,7 +146,12 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/InternalError"
-
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /api/v1/auth/login:
     post:
       tags: [Auth]
@@ -156,13 +183,18 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/InternalError"
-
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
   /api/v1/admin/auth/login:
     post:
       tags: [Auth, Admin]
       operationId: loginAdmin
       x-release: moderation
-      x-implementation-status: partial
+      x-implementation-status: implemented
       summary: Authenticate an administrator
       security: []
       requestBody:
@@ -172,8 +204,6 @@ paths:
             schema:
               $ref: "#/components/schemas/AdminLoginRequest"
       responses:
-        "501":
-          $ref: "#/components/responses/NotImplemented"
         "200":
           description: Authentication successful
           content:
@@ -188,7 +218,14 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/InternalError"
-
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
   /api/v1/auth/refresh:
     post:
       tags: [Auth]
@@ -222,7 +259,14 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "429":
           $ref: "#/components/responses/TooManyRequests"
-
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
   /api/v1/auth/logout:
     post:
       tags: [Auth]
@@ -253,7 +297,12 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
-
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
   /api/v1/profile:
     get:
       tags: [Profile]
@@ -284,6 +333,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
           $ref: "#/components/responses/InternalError"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
     put:
       tags: [Profile]
       operationId: putOwnProfile
@@ -320,7 +375,10 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "422":
           $ref: "#/components/responses/ValidationFailed"
-
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
   /api/v1/preferences:
     put:
       tags: [Profile]
@@ -360,7 +418,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-
+        "404":
+          $ref: "#/components/responses/NotFound"
   /api/v1/profile/sleep:
     patch:
       tags: [Profile]
@@ -401,7 +460,10 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
   /api/v1/photos:
     post:
       tags: [Photos]
@@ -454,7 +516,8 @@ paths:
           $ref: "#/components/responses/ValidationFailed"
         "500":
           $ref: "#/components/responses/InternalError"
-
+        "404":
+          $ref: "#/components/responses/NotFound"
   /api/v1/photos/{photo_id}:
     parameters:
       - $ref: "#/components/parameters/PhotoID"
@@ -487,7 +550,10 @@ paths:
           $ref: "#/components/responses/NotFound"
         "500":
           $ref: "#/components/responses/InternalError"
-
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
   /api/v1/feed:
     get:
       tags: [Discovery]
@@ -528,7 +594,12 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "500":
           $ref: "#/components/responses/InternalError"
-
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
   /api/v1/swipes:
     post:
       tags: [Matching]
@@ -616,7 +687,12 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "500":
           $ref: "#/components/responses/InternalError"
-
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
   /api/v1/matches/{match_id}:
     parameters:
       - $ref: "#/components/parameters/MatchID"
@@ -624,7 +700,7 @@ paths:
       tags: [Matching]
       operationId: closeMatch
       x-release: chat
-      x-implementation-status: placeholder
+      x-implementation-status: implemented
       summary: Permanently close a match
       description: |
         Preserves the match, conversation, and message history. Both users may
@@ -636,8 +712,6 @@ paths:
       responses:
         "500":
           $ref: "#/components/responses/InternalError"
-        "501":
-          $ref: "#/components/responses/NotImplemented"
         "204":
           description: Match closed; repeated closure is idempotent
         "401":
@@ -646,13 +720,18 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
-
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
   /api/v1/conversations:
     get:
       tags: [Conversations]
       operationId: listConversations
       x-release: chat
-      x-implementation-status: placeholder
+      x-implementation-status: implemented
       summary: List conversations available to the current user
       description: Includes dating conversations and, if present, support conversations.
       x-required-principal: user
@@ -664,8 +743,6 @@ paths:
       responses:
         "500":
           $ref: "#/components/responses/InternalError"
-        "501":
-          $ref: "#/components/responses/NotImplemented"
         "200":
           description: A page of conversations
           content:
@@ -678,7 +755,12 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
-
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
   /api/v1/conversations/{conversation_id}/messages:
     parameters:
       - $ref: "#/components/parameters/ConversationID"
@@ -686,19 +768,21 @@ paths:
       tags: [Conversations]
       operationId: listMessages
       x-release: chat
-      x-implementation-status: placeholder
+      x-implementation-status: implemented
       summary: Get conversation history
       x-required-principal: user
       security:
         - bearerAuth: []
       parameters:
+        - in: query
+          name: after_sequence
+          description: Ascending recovery; mutually exclusive with cursor. Continue from the last returned sequence.
+          schema: {type: integer, minimum: 0}
         - $ref: "#/components/parameters/Cursor"
         - $ref: "#/components/parameters/MessageLimit"
       responses:
         "500":
           $ref: "#/components/responses/InternalError"
-        "501":
-          $ref: "#/components/responses/NotImplemented"
         "200":
           description: A page of messages ordered from newest to oldest
           content:
@@ -713,11 +797,15 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
     post:
       tags: [Conversations]
       operationId: sendMessage
       x-release: chat
-      x-implementation-status: placeholder
+      x-implementation-status: implemented
       summary: Send a message to a conversation
       description: A dating conversation must be active and both users must remain allowed to communicate.
       x-required-principal: user
@@ -732,8 +820,6 @@ paths:
       responses:
         "500":
           $ref: "#/components/responses/InternalError"
-        "501":
-          $ref: "#/components/responses/NotImplemented"
         "201":
           description: Message created
           content:
@@ -758,7 +844,7 @@ paths:
       tags: [Reports]
       operationId: createReport
       x-release: moderation
-      x-implementation-status: placeholder
+      x-implementation-status: implemented
       summary: Report another user
       x-required-principal: user
       security:
@@ -772,8 +858,6 @@ paths:
       responses:
         "500":
           $ref: "#/components/responses/InternalError"
-        "501":
-          $ref: "#/components/responses/NotImplemented"
         "201":
           description: Report created
           content:
@@ -798,7 +882,7 @@ paths:
       tags: [Admin]
       operationId: listReports
       x-release: moderation
-      x-implementation-status: placeholder
+      x-implementation-status: implemented
       summary: List moderation reports
       x-required-principal: admin
       security:
@@ -810,8 +894,6 @@ paths:
       responses:
         "500":
           $ref: "#/components/responses/InternalError"
-        "501":
-          $ref: "#/components/responses/NotImplemented"
         "200":
           description: A page of reports
           content:
@@ -824,7 +906,12 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
-
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
   /api/v1/admin/reports/{report_id}:
     parameters:
       - $ref: "#/components/parameters/ReportID"
@@ -832,7 +919,7 @@ paths:
       tags: [Admin]
       operationId: processReport
       x-release: moderation
-      x-implementation-status: placeholder
+      x-implementation-status: implemented
       summary: Process or reject a moderation report
       x-required-principal: admin
       security:
@@ -846,8 +933,6 @@ paths:
       responses:
         "500":
           $ref: "#/components/responses/InternalError"
-        "501":
-          $ref: "#/components/responses/NotImplemented"
         "200":
           description: Report updated
           content:
@@ -874,7 +959,7 @@ paths:
       tags: [Admin]
       operationId: inspectUser
       x-release: moderation
-      x-implementation-status: placeholder
+      x-implementation-status: implemented
       summary: Inspect a user for moderation
       x-required-principal: admin
       security:
@@ -882,8 +967,6 @@ paths:
       responses:
         "500":
           $ref: "#/components/responses/InternalError"
-        "501":
-          $ref: "#/components/responses/NotImplemented"
         "200":
           description: User moderation view
           content:
@@ -896,7 +979,12 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
-
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
   /api/v1/admin/users/{user_id}/block:
     parameters:
       - $ref: "#/components/parameters/UserID"
@@ -904,7 +992,7 @@ paths:
       tags: [Admin]
       operationId: blockUser
       x-release: moderation
-      x-implementation-status: placeholder
+      x-implementation-status: implemented
       summary: Block a user
       x-required-principal: admin
       security:
@@ -918,8 +1006,6 @@ paths:
       responses:
         "500":
           $ref: "#/components/responses/InternalError"
-        "501":
-          $ref: "#/components/responses/NotImplemented"
         "200":
           description: User blocked
           content:
@@ -936,7 +1022,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
-
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
   /api/v1/admin/users/{user_id}/messages:
     parameters:
       - $ref: "#/components/parameters/UserID"
@@ -944,7 +1031,7 @@ paths:
       tags: [Admin]
       operationId: sendAdminMessage
       x-release: moderation
-      x-implementation-status: placeholder
+      x-implementation-status: implemented
       summary: Send a support message to a user
       description: Creates or reuses a support conversation; it never writes to a dating conversation.
       x-required-principal: admin
@@ -959,8 +1046,6 @@ paths:
       responses:
         "500":
           $ref: "#/components/responses/InternalError"
-        "501":
-          $ref: "#/components/responses/NotImplemented"
         "201":
           description: Support message created
           content:
@@ -977,7 +1062,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "422":
           $ref: "#/components/responses/ValidationFailed"
-
+        "409":
+          $ref: "#/components/responses/Conflict"
   /api/v1/admin/users/{user_id}/notifications:
     parameters:
       - $ref: "#/components/parameters/UserID"
@@ -985,7 +1071,7 @@ paths:
       tags: [Admin]
       operationId: notifyUser
       x-release: moderation
-      x-implementation-status: placeholder
+      x-implementation-status: implemented
       summary: Queue a one-way system notification
       description: The notification is not a chat message and does not create a conversation.
       x-required-principal: admin
@@ -1000,8 +1086,6 @@ paths:
       responses:
         "500":
           $ref: "#/components/responses/InternalError"
-        "501":
-          $ref: "#/components/responses/NotImplemented"
         "202":
           description: Notification accepted for delivery
           content:
@@ -1018,6 +1102,781 @@ paths:
           $ref: "#/components/responses/NotFound"
         "422":
           $ref: "#/components/responses/ValidationFailed"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /api/v1/likes:
+    get:
+      operationId: listIncomingLikes
+      summary: List eligible incoming likes
+      tags: [Conversations]
+      x-release: next
+      x-required-principal: user
+      x-implementation-status: implemented
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeedPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /api/v1/auth/state:
+    get:
+      operationId: getAccountState
+      summary: Get current account and support restriction
+      tags: [Conversations]
+      x-release: next
+      x-required-principal: user
+      x-implementation-status: implemented
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountState"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /api/v1/admin/auth/refresh:
+    post:
+      operationId: refreshAdmin
+      summary: Rotate administrator refresh session
+      tags: [Admin]
+      x-release: next
+      x-implementation-status: implemented
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefreshRequest"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Session"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /api/v1/admin/auth/logout:
+    post:
+      operationId: logoutAdmin
+      summary: Revoke administrator session
+      tags: [Admin]
+      x-release: next
+      x-required-principal: admin
+      x-implementation-status: implemented
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefreshRequest"
+      responses:
+        "204":
+          description: Success
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /api/v1/support:
+    post:
+      operationId: getOrCreateSupport
+      summary: Create or return permanent support conversation
+      tags: [Conversations]
+      x-release: next
+      x-required-principal: user
+      x-implementation-status: implemented
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConversationSummary"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /api/v1/conversations/{conversation_id}:
+    get:
+      operationId: getConversation
+      summary: Read an authorized conversation
+      tags: [Conversations]
+      x-release: next
+      x-required-principal: user
+      x-implementation-status: implemented
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: conversation_id
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConversationSummary"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /api/v1/conversations/{conversation_id}/read:
+    put:
+      operationId: markConversationRead
+      summary: Monotonically mark messages read
+      tags: [Conversations]
+      x-release: next
+      x-required-principal: user
+      x-implementation-status: implemented
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: conversation_id
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReadRequest"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReadState"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /api/v1/admin/support:
+    get:
+      operationId: listAdminSupport
+      summary: List support conversations
+      tags: [Admin]
+      x-release: next
+      x-required-principal: admin
+      x-implementation-status: implemented
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConversationPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /api/v1/admin/conversations/{conversation_id}/messages:
+    get:
+      operationId: listAdminSupportMessages
+      summary: Read support history only
+      tags: [Admin]
+      x-release: next
+      x-required-principal: admin
+      x-implementation-status: implemented
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: after_sequence
+          description: Ascending recovery; mutually exclusive with cursor. Continue from the last returned sequence.
+          schema: {type: integer, minimum: 0}
+        - in: path
+          name: conversation_id
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessagePage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    post:
+      operationId: sendAdminSupportMessage
+      summary: Reply in support only
+      tags: [Admin]
+      x-release: next
+      x-required-principal: admin
+      x-implementation-status: implemented
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: conversation_id
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SendMessageRequest"
+      responses:
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Message"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /api/v1/admin/conversations/{conversation_id}/read:
+    put:
+      operationId: markAdminSupportRead
+      summary: Mark support read
+      tags: [Admin]
+      x-release: next
+      x-required-principal: admin
+      x-implementation-status: implemented
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: conversation_id
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReadRequest"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReadState"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /api/v1/notifications:
+    get:
+      operationId: listNotifications
+      summary: List own allowed notifications
+      tags: [Conversations]
+      x-release: next
+      x-required-principal: user
+      x-implementation-status: implemented
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /api/v1/notifications/{notification_id}/read:
+    put:
+      operationId: readNotification
+      summary: Mark own notification read
+      tags: [Conversations]
+      x-release: next
+      x-required-principal: user
+      x-implementation-status: implemented
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: notification_id
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Notification"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /api/v1/push/public-key:
+    get:
+      operationId: getPushPublicKey
+      summary: Return public VAPID key
+      tags: [Conversations]
+      x-release: next
+      x-required-principal: user
+      x-implementation-status: implemented
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PushPublicKey"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /api/v1/push/subscriptions:
+    post:
+      operationId: registerPushSubscription
+      summary: Bind browser subscription to current account
+      tags: [Conversations]
+      x-release: next
+      x-required-principal: user
+      x-implementation-status: implemented
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PushSubscriptionRequest"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Subscription"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /api/v1/push/subscriptions/{subscription_id}:
+    delete:
+      operationId: deletePushSubscription
+      summary: Remove own browser subscription
+      tags: [Conversations]
+      x-release: next
+      x-required-principal: user
+      x-implementation-status: implemented
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: subscription_id
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        "204":
+          description: Success
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /api/v1/realtime/tickets:
+    post:
+      operationId: createRealtimeTicket
+      summary: Create single-use 30 second WebSocket ticket
+      tags: [Conversations]
+      x-release: next
+      x-required-principal: user
+      x-implementation-status: implemented
+      security:
+        - bearerAuth: []
+      responses:
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RealtimeTicket"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /api/v1/admin/realtime/tickets:
+    post:
+      operationId: createAdminRealtimeTicket
+      summary: Create support-only administrator socket ticket
+      tags: [Admin]
+      x-release: next
+      x-required-principal: admin
+      x-implementation-status: implemented
+      security:
+        - bearerAuth: []
+      responses:
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RealtimeTicket"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /api/v1/admin/users/{user_id}/unblock:
+    post:
+      operationId: adminUnblock
+      summary: Apply audited unblock action
+      tags: [Admin]
+      x-release: next
+      x-required-principal: admin
+      x-implementation-status: implemented
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: user_id
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BlockUserRequest"
+      responses:
+        "204":
+          description: Success
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /api/v1/admin/users/{user_id}/hide:
+    post:
+      operationId: adminHide
+      summary: Apply audited hide action
+      tags: [Admin]
+      x-release: next
+      x-required-principal: admin
+      x-implementation-status: implemented
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: user_id
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BlockUserRequest"
+      responses:
+        "204":
+          description: Success
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /api/v1/admin/users/{user_id}/unhide:
+    post:
+      operationId: adminUnhide
+      summary: Apply audited unhide action
+      tags: [Admin]
+      x-release: next
+      x-required-principal: admin
+      x-implementation-status: implemented
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: user_id
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BlockUserRequest"
+      responses:
+        "204":
+          description: Success
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/v1/realtime:
+    get:
+      operationId: upgradeRealtime
+      summary: Upgrade with a one-use ticket and exact allowed Origin
+      x-release: next
+      x-implementation-status: implemented
+      security: []
+      description: See api/realtime-v1.md for versioned events and REST recovery.
+      parameters:
+        - in: query
+          name: ticket
+          required: true
+          schema: {type: string}
+      responses:
+        "101": {description: WebSocket connection established}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+        "500":
+          $ref: "#/components/responses/InternalError"
 
 components:
   securitySchemes:
@@ -1371,6 +2230,11 @@ components:
       additionalProperties: false
       required: [user_id, name, bio, age, sex, city, is_sleeping]
       properties:
+        text_status:
+          type: string
+          description: pending, approved or rejected; approved text can remain admin-hidden.
+        text_policy_version: {type: string}
+        admin_hidden: {type: boolean}
         user_id:
           type: string
           format: uuid
@@ -1585,7 +2449,7 @@ components:
         conversation_id:
           type: string
           format: uuid
-          description: Post-MVP; present once a separate dating conversation has been created.
+          description: Separate dating conversation created atomically with the match or during backfill.
         status:
           $ref: "#/components/schemas/MatchStatus"
         created_at:
@@ -1638,7 +2502,8 @@ components:
         title:
           type: string
         peer:
-          $ref: "#/components/schemas/PublicUserSummary"
+          $ref: "#/components/schemas/ConversationPeer"
+        last_activity: {type: string, format: date-time}
         created_at:
           type: string
           format: date-time
@@ -1646,7 +2511,7 @@ components:
           type: string
           format: date-time
         last_message:
-          $ref: "#/components/schemas/MessagePreview"
+          $ref: "#/components/schemas/Message"
         unread_count:
           type: integer
           minimum: 0
@@ -1683,8 +2548,14 @@ components:
     Message:
       type: object
       additionalProperties: false
-      required: [id, conversation_id, sender_type, text, created_at]
+      required: [id, conversation_id, sender_type, text, created_at, sequence, client_message_id]
       properties:
+        sequence:
+          type: integer
+          minimum: 1
+        client_message_id:
+          type: string
+          format: uuid
         id:
           type: string
           format: uuid
@@ -1721,8 +2592,11 @@ components:
     SendMessageRequest:
       type: object
       additionalProperties: false
-      required: [text]
+      required: [text, client_message_id]
       properties:
+        client_message_id:
+          type: string
+          format: uuid
         text:
           type: string
           minLength: 1
@@ -1828,6 +2702,9 @@ components:
       additionalProperties: false
       required: [user, photos, report_count]
       properties:
+        audit:
+          type: array
+          items: {$ref: "#/components/schemas/AdminAudit"}
         user:
           $ref: "#/components/schemas/User"
         profile:
@@ -1865,8 +2742,9 @@ components:
     AdminMessageRequest:
       type: object
       additionalProperties: false
-      required: [message]
+      required: [message, client_message_id]
       properties:
+        client_message_id: {type: string, format: uuid}
         message:
           type: string
           minLength: 1
@@ -1908,3 +2786,95 @@ components:
         status:
           type: string
           const: accepted
+
+    AccountState:
+      type: object
+      additionalProperties: false
+      required: [user, access_scope]
+      properties:
+        user: {$ref: "#/components/schemas/User"}
+        access_scope: {type: string, enum: [full, support]}
+    ConversationPeer:
+      type: object
+      additionalProperties: false
+      required: [id, name]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+    ReadRequest:
+      type: object
+      additionalProperties: false
+      required: [message_id]
+      properties:
+        message_id: {type: string, format: uuid}
+    ReadState:
+      type: object
+      additionalProperties: false
+      required: [sequence]
+      properties:
+        sequence: {type: integer, minimum: 0}
+    Notification:
+      type: object
+      additionalProperties: false
+      required: [id, type, resource_id, title, body, created_at]
+      properties:
+        id: {type: string, format: uuid}
+        type: {type: string, enum: [match.created, message.created, support.message, admin.notification]}
+        resource_id: {type: string, format: uuid}
+        title: {type: string}
+        body: {type: string}
+        created_at: {type: string, format: date-time}
+        read_at: {type: string, format: date-time}
+    NotificationPage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: {$ref: "#/components/schemas/Notification"}
+        next_cursor: {type: string}
+    PushPublicKey:
+      type: object
+      additionalProperties: false
+      required: [public_key]
+      properties:
+        public_key: {type: string}
+    PushSubscriptionRequest:
+      type: object
+      additionalProperties: false
+      required: [endpoint, keys]
+      properties:
+        endpoint: {type: string, format: uri, maxLength: 4096}
+        keys:
+          type: object
+          additionalProperties: false
+          required: [p256dh, auth]
+          properties:
+            p256dh: {type: string}
+            auth: {type: string}
+    Subscription:
+      type: object
+      additionalProperties: false
+      required: [id]
+      properties:
+        id: {type: string, format: uuid}
+    RealtimeTicket:
+      type: object
+      additionalProperties: false
+      required: [ticket, expires_at, url]
+      properties:
+        ticket: {type: string}
+        expires_at: {type: string, format: date-time}
+        url: {type: string}
+    AdminAudit:
+      type: object
+      additionalProperties: false
+      required: [id, admin_id, action, reason, created_at]
+      properties:
+        id: {type: string, format: uuid}
+        admin_id: {type: string, format: uuid}
+        action: {type: string, enum: [block, unblock, hide, unhide, no_action, user_warned]}
+        reason: {type: string}
+        report_id: {type: string, format: uuid}
+        created_at: {type: string, format: date-time}
