@@ -40,6 +40,7 @@ type TokenIssuerConfig struct {
 }
 
 type TokenPair struct {
+	SessionKey       string
 	AccessToken      string
 	RefreshToken     string
 	AccessExpiresAt  time.Time
@@ -47,8 +48,9 @@ type TokenPair struct {
 }
 
 type Claims struct {
-	TokenType TokenType     `json:"token_type"`
-	Principal PrincipalType `json:"principal"`
+	SessionKey string        `json:"sid,omitempty"`
+	TokenType  TokenType     `json:"token_type"`
+	Principal  PrincipalType `json:"principal"`
 	jwt.RegisteredClaims
 }
 
@@ -89,6 +91,17 @@ func NewTokenIssuer(config TokenIssuerConfig) (*TokenIssuer, error) {
 
 // Issue creates an access/refresh pair for a user or administrator.
 func (i *TokenIssuer) Issue(subject string, principal PrincipalType) (TokenPair, error) {
+	key, e := newTokenID()
+	if e != nil {
+		return TokenPair{}, e
+	}
+	return i.IssueForSession(subject, principal, key)
+}
+
+func (i *TokenIssuer) IssueForSession(subject string, principal PrincipalType, sessionKey string) (TokenPair, error) {
+	if sessionKey == "" {
+		return TokenPair{}, errors.New("session key is empty")
+	}
 	if i == nil {
 		return TokenPair{}, errors.New("token issuer is nil")
 	}
@@ -103,16 +116,16 @@ func (i *TokenIssuer) Issue(subject string, principal PrincipalType) (TokenPair,
 	accessExpiresAt := now.Add(i.accessTokenTTL)
 	refreshExpiresAt := now.Add(i.refreshTokenTTL)
 
-	accessToken, err := i.issueToken(subject, principal, AccessToken, now, accessExpiresAt)
+	accessToken, err := i.issueToken(subject, principal, AccessToken, now, accessExpiresAt, sessionKey)
 	if err != nil {
 		return TokenPair{}, fmt.Errorf("issue access token: %w", err)
 	}
-	refreshToken, err := i.issueToken(subject, principal, RefreshToken, now, refreshExpiresAt)
+	refreshToken, err := i.issueToken(subject, principal, RefreshToken, now, refreshExpiresAt, sessionKey)
 	if err != nil {
 		return TokenPair{}, fmt.Errorf("issue refresh token: %w", err)
 	}
 
-	return TokenPair{
+	return TokenPair{SessionKey: sessionKey,
 		AccessToken:      accessToken,
 		RefreshToken:     refreshToken,
 		AccessExpiresAt:  accessExpiresAt,
@@ -171,13 +184,14 @@ func (i *TokenIssuer) issueToken(
 	tokenType TokenType,
 	issuedAt time.Time,
 	expiresAt time.Time,
+	sessionKey string,
 ) (string, error) {
 	tokenID, err := newTokenID()
 	if err != nil {
 		return "", err
 	}
 
-	claims := Claims{
+	claims := Claims{SessionKey: sessionKey,
 		TokenType: tokenType,
 		Principal: principal,
 		RegisteredClaims: jwt.RegisteredClaims{
