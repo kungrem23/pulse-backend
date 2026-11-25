@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"github.com/kungrem23/pulse-backend/internal/textpolicy"
-	httpapi "github.com/kungrem23/pulse-backend/internal/transport/http"
 	"image"
 	"image/png"
 	"io"

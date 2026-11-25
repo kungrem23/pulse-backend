@@ -55,3 +55,8 @@ func unauthorized(w http.ResponseWriter) {
 	w.Header().Set("WWW-Authenticate", `Bearer`)
 	httpx.Error(w, http.StatusUnauthorized, "authentication required")
 }
+
+// WithUserID carries an already verified user principal for restricted support routes.
+func WithUserID(ctx context.Context, id string) context.Context {
+	return context.WithValue(ctx, userIDKey{}, id)
+}

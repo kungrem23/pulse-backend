@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"github.com/kungrem23/pulse-backend/internal/app/adminauth"
 	"github.com/kungrem23/pulse-backend/internal/textpolicy"
-	httpapi "github.com/kungrem23/pulse-backend/internal/transport/http"
 	httprelease "github.com/kungrem23/pulse-backend/internal/transport/http/release"
 	"io"
 	"log/slog"
