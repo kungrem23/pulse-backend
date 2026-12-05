@@ -36,7 +36,6 @@ func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
 	registration, err := h.service.Register(r.Context(), appauth.RegisterCommand{
 		Email:    request.Email,
 		Password: request.Password,
-		Age:      request.Age,
 	})
 	if err != nil {
 		switch {
@@ -44,8 +43,6 @@ func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
 			httpx.Error(w, http.StatusUnprocessableEntity, "invalid email")
 		case errors.Is(err, appauth.ErrInvalidPassword):
 			httpx.Error(w, http.StatusUnprocessableEntity, "invalid password")
-		case errors.Is(err, appauth.ErrInvalidAge):
-			httpx.ValidationFailed(w, "age", "age must be between 18 and 120")
 		case errors.Is(err, appauth.ErrEmailAlreadyExists):
 			httpx.Error(w, http.StatusConflict, "email already exists")
 		default:

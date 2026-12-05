@@ -14,7 +14,6 @@ var (
 	ErrInvalidCredentials  = errors.New("invalid credentials")
 	ErrInvalidEmail        = errors.New("invalid email")
 	ErrInvalidPassword     = errors.New("invalid password")
-	ErrInvalidAge          = errors.New("invalid age")
 	ErrEmailAlreadyExists  = errors.New("email already exists")
 	ErrUserBlocked         = errors.New("user is blocked")
 	ErrInvalidRefreshToken = errors.New("invalid refresh token")
@@ -24,7 +23,6 @@ var (
 type RegisterCommand struct {
 	Email    string
 	Password string
-	Age      int
 }
 
 type LoginCommand struct {

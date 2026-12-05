@@ -19,7 +19,7 @@ func TestProfileWithPostgres(t *testing.T) {
 		}
 	}
 	register := func(email string) (string, string) {
-		response := server.do(t, "/api/v1/auth/register", `{"email":"`+email+`","password":"password123","age":18}`, "")
+		response := server.do(t, "/api/v1/auth/register", `{"email":"`+email+`","password":"password123"}`, "")
 		expect(response.Code, http.StatusCreated, "register "+email, response.Body.String())
 		var body struct {
 			User    struct{ ID string }
@@ -41,8 +41,8 @@ func TestProfileWithPostgres(t *testing.T) {
 	}
 
 	userA, tokenA := register("a@example.com")
-	if age := storedAge(userA); age == nil || *age != 18 {
-		t.Fatal("age from registration must be stored before creating a profile")
+	if age := storedAge(userA); age != nil {
+		t.Fatalf("age must be NULL before creating a profile, got %v", age)
 	}
 	response := server.get(t, "/api/v1/profile", tokenA)
 	expect(response.Code, http.StatusNotFound, "profile right after registration", response.Body.String())
@@ -63,8 +63,8 @@ func TestProfileWithPostgres(t *testing.T) {
 	expect(server.get(t, "/api/v1/profile", tokenA).Code, http.StatusNotFound, "rejected creates leave no profile", "")
 	expect(server.put(t, "/api/v1/profile", `{"name":"Анна","age":18.5,"sex":"female","city":"Москва"}`, tokenA).Code,
 		http.StatusBadRequest, "fractional age", "")
-	if age := storedAge(userA); age == nil || *age != 18 {
-		t.Fatal("rejected creates must not change the stored age of 18")
+	if age := storedAge(userA); age != nil {
+		t.Fatalf("rejected creates must not change users.age, got %v", age)
 	}
 
 	response = server.put(t, "/api/v1/profile",

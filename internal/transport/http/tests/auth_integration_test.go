@@ -127,7 +127,7 @@ func TestAuthHTTPWithPostgres(t *testing.T) {
 		return count
 	}
 
-	response := post("/api/v1/auth/register", `{"email":"  New.User@Example.COM ","password":"password123","age":18}`)
+	response := post("/api/v1/auth/register", `{"email":"  New.User@Example.COM ","password":"password123"}`)
 	if response.Code != http.StatusCreated {
 		t.Fatalf("register: expected 201, got %d: %s", response.Code, response.Body)
 	}
@@ -150,13 +150,16 @@ func TestAuthHTTPWithPostgres(t *testing.T) {
 	if err := json.Unmarshal(response.Body.Bytes(), &registered); err != nil {
 		t.Fatal(err)
 	}
-	if registered.User.Email != "new.user@example.com" || registered.User.Age == nil || *registered.User.Age != 18 ||
+	if registered.User.Email != "new.user@example.com" || registered.User.Age != nil ||
 		registered.User.ID == "" || registered.User.CreatedAt.IsZero() || registered.Session.TokenType != "Bearer" {
 		t.Fatalf("unexpected registration: %+v", registered)
 	}
-	var age int
-	if err := pool.QueryRow(context.Background(), "SELECT age FROM users WHERE id = $1", registered.User.ID).Scan(&age); err != nil || age != 18 {
-		t.Fatalf("new account must have age 18: %v, %v", age, err)
+	if strings.Contains(response.Body.String(), `"age"`) {
+		t.Fatal("age must be omitted before profile creation")
+	}
+	var age *int
+	if err := pool.QueryRow(context.Background(), "SELECT age FROM users WHERE id = $1", registered.User.ID).Scan(&age); err != nil || age != nil {
+		t.Fatalf("new account must have NULL age: %v, %v", age, err)
 	}
 	for _, path := range []string{"/api/v1/feed", "/api/v1/profile"} {
 		result := server.get(t, path, registered.Session.AccessToken)
@@ -179,16 +182,12 @@ func TestAuthHTTPWithPostgres(t *testing.T) {
 		status int
 		code   string
 	}{
-		{"duplicate email in another case", `{"email":"NEW.USER@example.com","password":"password123","age":18}`, http.StatusConflict, "conflict"},
-		{"invalid email", `{"email":"invalid","password":"password123","age":18}`, http.StatusUnprocessableEntity, "validation_failed"},
-		{"missing email", `{"password":"password123","age":18}`, http.StatusUnprocessableEntity, "validation_failed"},
-		{"missing password", `{"email":"missing@example.com","age":18}`, http.StatusUnprocessableEntity, "validation_failed"},
-		{"short password", `{"email":"short@example.com","password":"short","age":18}`, http.StatusUnprocessableEntity, "validation_failed"},
-		{"missing age", `{"email":"age@example.com","password":"password123"}`, http.StatusUnprocessableEntity, "validation_failed"},
-		{"null age", `{"email":"age@example.com","password":"password123","age":null}`, http.StatusUnprocessableEntity, "validation_failed"},
-		{"underage", `{"email":"age@example.com","password":"password123","age":17}`, http.StatusUnprocessableEntity, "validation_failed"},
-		{"above max age", `{"email":"age@example.com","password":"password123","age":121}`, http.StatusUnprocessableEntity, "validation_failed"},
-		{"fractional age", `{"email":"age@example.com","password":"password123","age":18.5}`, http.StatusBadRequest, "bad_request"},
+		{"duplicate email in another case", `{"email":"NEW.USER@example.com","password":"password123"}`, http.StatusConflict, "conflict"},
+		{"invalid email", `{"email":"invalid","password":"password123"}`, http.StatusUnprocessableEntity, "validation_failed"},
+		{"missing email", `{"password":"password123"}`, http.StatusUnprocessableEntity, "validation_failed"},
+		{"missing password", `{"email":"missing@example.com"}`, http.StatusUnprocessableEntity, "validation_failed"},
+		{"short password", `{"email":"short@example.com","password":"short"}`, http.StatusUnprocessableEntity, "validation_failed"},
+		{"age belongs to profile", `{"email":"age@example.com","password":"password123","age":18}`, http.StatusBadRequest, "bad_request"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			response := post("/api/v1/auth/register", test.body)
@@ -199,9 +198,6 @@ func TestAuthHTTPWithPostgres(t *testing.T) {
 	}
 	if count := userCount(); count != 1 {
 		t.Fatalf("rejected registrations must not create users, found %d", count)
-	}
-	if response := post("/api/v1/auth/register", `{"email":"max-age@example.com","password":"password123","age":120}`); response.Code != http.StatusCreated {
-		t.Fatalf("register at age 120: expected 201, got %d", response.Code)
 	}
 
 	response = post("/api/v1/auth/login", `{"email":"New.User@example.com","password":"password123"}`)

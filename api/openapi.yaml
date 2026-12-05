@@ -121,7 +121,7 @@ paths:
       x-release: mvp
       x-implementation-status: implemented
       summary: Register a user
-      description: Registers with email, password and an integer age from 18 to 120.
+      description: Registers with email and password only. An integer age from 18 to 120 is required when saving a profile.
       security: []
       requestBody:
         required: true
@@ -2086,7 +2086,7 @@ components:
     RegisterRequest:
       type: object
       additionalProperties: false
-      required: [email, password, age]
+      required: [email, password]
       properties:
         email:
           type: string
@@ -2098,10 +2098,6 @@ components:
           minLength: 8
           maxLength: 72
           description: Must contain no more than 72 UTF-8 bytes because bcrypt is used.
-        age:
-          type: integer
-          minimum: 18
-          maximum: 120
 
     LoginRequest:
       type: object
@@ -2148,9 +2144,7 @@ components:
       required: [user, session]
       properties:
         user:
-          allOf:
-            - $ref: "#/components/schemas/User"
-            - required: [age]
+          $ref: "#/components/schemas/User"
         session:
           $ref: "#/components/schemas/Session"
 
@@ -2190,7 +2184,7 @@ components:
           type: string
           format: email
         age:
-          description: Stored only in users.age. May be omitted for older accounts without a profile.
+          description: Stored only in users.age. Omitted when unset.
           type: integer
           minimum: 18
           maximum: 120

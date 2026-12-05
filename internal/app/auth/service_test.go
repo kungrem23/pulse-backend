@@ -25,7 +25,6 @@ type userRepositoryStub struct {
 func (r *userRepositoryStub) Create(_ context.Context, user domain.User) (domain.User, error) {
 	r.createCalls++
 	r.createInput = user
-	r.createdUser.Age = user.Age
 	return r.createdUser, r.createErr
 }
 
