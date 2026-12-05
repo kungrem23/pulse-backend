@@ -27,18 +27,18 @@ WHERE id = $1::uuid
 	// Must not change is_sleeping of an existing profile; sets updated_at.
 	// Returns one row: is_sleeping.
 	upsertProfileQuery = `
-INSERT INTO profiles (user_id, name, bio, sex, city)
-VALUES ($1::uuid, $2, $3, $4, $5)
+INSERT INTO profiles (user_id, name, bio, sex, city, text_status, text_policy_version)
+VALUES ($1::uuid, $2, $3, $4, $5, $6, $7)
 ON CONFLICT (user_id) DO UPDATE
 SET name = EXCLUDED.name, bio = EXCLUDED.bio, sex = EXCLUDED.sex,
-    city = EXCLUDED.city, updated_at = now()
-RETURNING is_sleeping
+    city = EXCLUDED.city, text_status=EXCLUDED.text_status, text_policy_version=EXCLUDED.text_policy_version, updated_at = now()
+RETURNING is_sleeping, admin_hidden
 `
 
 	// Params: $1 user_id.
 	// Returns zero or one row: user_id (UUID as text), name, bio, age (from users), sex, city, is_sleeping.
 	profileByUserIDQuery = `
-SELECT p.user_id::text, p.name, p.bio, u.age, p.sex, p.city, p.is_sleeping
+SELECT p.user_id::text, p.name, p.bio, u.age, p.sex, p.city, p.is_sleeping, p.text_status, p.text_policy_version, p.admin_hidden
 FROM profiles p JOIN users u ON u.id = p.user_id
 WHERE p.user_id = $1::uuid
 `
@@ -81,6 +81,9 @@ func NewProfileRepository(pool *pgxpool.Pool) *ProfileRepository {
 }
 
 func (r *ProfileRepository) Save(ctx context.Context, profile domain.Profile) (domain.Profile, error) {
+	if profile.TextStatus == "" {
+		profile.TextStatus = "pending"
+	}
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
 		return domain.Profile{}, fmt.Errorf("save profile: begin: %w", err)
@@ -98,8 +101,8 @@ func (r *ProfileRepository) Save(ctx context.Context, profile domain.Profile) (d
 		return domain.Profile{}, fmt.Errorf("save profile: %w", domain.ErrNotFound)
 	}
 	err = tx.QueryRow(ctx, upsertProfileQuery,
-		profile.UserID, profile.Name, profile.Bio, string(profile.Sex), profile.City,
-	).Scan(&profile.IsSleeping)
+		profile.UserID, profile.Name, profile.Bio, string(profile.Sex), profile.City, profile.TextStatus, profile.TextPolicyVersion,
+	).Scan(&profile.IsSleeping, &profile.AdminHidden)
 	if err != nil {
 		return domain.Profile{}, fmt.Errorf("save profile: upsert: %w", err)
 	}
@@ -113,7 +116,7 @@ func (r *ProfileRepository) ByUserID(ctx context.Context, userID string) (domain
 	var profile domain.Profile
 	var sex string
 	err := r.pool.QueryRow(ctx, profileByUserIDQuery, userID).Scan(
-		&profile.UserID, &profile.Name, &profile.Bio, &profile.Age, &sex, &profile.City, &profile.IsSleeping,
+		&profile.UserID, &profile.Name, &profile.Bio, &profile.Age, &sex, &profile.City, &profile.IsSleeping, &profile.TextStatus, &profile.TextPolicyVersion, &profile.AdminHidden,
 	)
 	if err != nil {
 		return domain.Profile{}, notFoundOr("find profile", err)

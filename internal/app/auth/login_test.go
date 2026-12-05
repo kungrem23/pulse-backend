@@ -98,7 +98,7 @@ func TestDummyUserPasswordHashUsesProductionCost(t *testing.T) {
 	}
 }
 
-func TestLoginReturnsBlockedOnlyForCorrectPassword(t *testing.T) {
+func TestLoginAllowsBlockedUserForSupport(t *testing.T) {
 	passwords := newTestPasswordManager(t)
 	passwordHash, err := passwords.Hash("correct-password")
 	if err != nil {
@@ -117,7 +117,7 @@ func TestLoginReturnsBlockedOnlyForCorrectPassword(t *testing.T) {
 	}
 
 	_, err = service.Login(context.Background(), LoginCommand{Email: "user@example.com", Password: "correct-password"})
-	if !errors.Is(err, ErrUserBlocked) {
-		t.Fatalf("correct password: expected ErrUserBlocked, got %v", err)
+	if err != nil {
+		t.Fatalf("blocked user support login: %v", err)
 	}
 }

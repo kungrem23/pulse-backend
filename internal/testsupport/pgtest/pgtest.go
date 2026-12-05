@@ -20,7 +20,7 @@ import (
 // databases. Tests never touch the database named in the URL itself.
 const EnvAdminURL = "PULSE_TEST_DATABASE_URL"
 
-var migrations = []string{"initial_001.sql", "decisions_002.sql", "profile_age_003.sql"}
+var migrations = []string{"initial_001.sql", "decisions_002.sql", "profile_age_003.sql", "next_release_004.sql"}
 
 // NewDatabase creates a uniquely named database with the MVP schema and drops
 // it when the test finishes. The test is skipped when EnvAdminURL is unset.

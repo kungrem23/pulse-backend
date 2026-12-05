@@ -11,8 +11,6 @@ import (
 	"github.com/kungrem23/pulse-backend/internal/domain"
 )
 
-var errNotImplemented = errors.New("operation is not implemented")
-
 type service struct {
 	swipes  domain.SwipeRepository
 	matches domain.MatchRepository
@@ -67,9 +65,17 @@ func (s *service) Swipe(ctx context.Context, command SwipeCommand) (*domain.Matc
 	return match, nil
 }
 
-// Close is post-MVP.
-func (s *service) Close(context.Context, string, string) error {
-	return errNotImplemented
+// Close preserves the permanent pair and readable conversation history.
+func (s *service) Close(ctx context.Context, user, id string) error {
+	if _, ok := canonicalUUID(id); !ok {
+		return domain.ErrValidation
+	}
+	if closer, ok := s.matches.(interface {
+		Close(context.Context, string, string) error
+	}); ok {
+		return closer.Close(ctx, user, id)
+	}
+	return errors.New("match closure repository is unavailable")
 }
 
 // canonicalUUID accepts only the standard hyphenated form, in any letter case.

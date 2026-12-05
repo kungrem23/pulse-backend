@@ -73,8 +73,8 @@ func TestMatchingHTTPWithPostgres(t *testing.T) {
 		if result.Matched != matched || (result.MatchID != "") != matched {
 			t.Fatalf("unexpected swipe: %s", response.Body)
 		}
-		if strings.Contains(response.Body.String(), "conversation") {
-			t.Fatal("MVP swipe created a conversation")
+		if matched && !strings.Contains(response.Body.String(), "conversation_id") {
+			t.Fatal("matched swipe must create a conversation")
 		}
 		return result.MatchID
 	}
@@ -93,7 +93,7 @@ func TestMatchingHTTPWithPostgres(t *testing.T) {
 		}
 		response := server.get(t, path, token)
 		expect("GET", "/api/v1/matches", response, 200)
-		for _, secret := range []string{"object_key", "private-test-key", "password", "person1_id", "conversation_id"} {
+		for _, secret := range []string{"object_key", "private-test-key", "password", "person1_id"} {
 			if strings.Contains(response.Body.String(), secret) {
 				t.Fatalf("match response leaks %s", secret)
 			}
@@ -160,5 +160,5 @@ func TestMatchingHTTPWithPostgres(t *testing.T) {
 	}
 	expect("GET", "/api/v1/matches", server.get(t, "/api/v1/matches", ""), 401)
 	closePath := "/api/v1/matches/" + firstMatch
-	expect("DELETE", "/api/v1/matches/{match_id}", server.request(t, "DELETE", closePath, "", tokenA), 501)
+	expect("DELETE", "/api/v1/matches/{match_id}", server.request(t, "DELETE", closePath, "", tokenA), 204)
 }

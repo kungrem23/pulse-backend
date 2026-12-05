@@ -77,9 +77,30 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// Close is post-MVP: closing a match comes with chat.
+// Close atomically closes the match and conversation while preserving history.
 func (h *Handler) Close(w http.ResponseWriter, r *http.Request) {
-	httpx.NotImplemented("close match permanently").ServeHTTP(w, r)
+	if h.service == nil {
+		httpx.Error(w, 500, "internal server error")
+		return
+	}
+	user, ok := middleware.UserID(r.Context())
+	if !ok {
+		httpx.Error(w, 401, "authentication required")
+		return
+	}
+	err := h.service.Close(r.Context(), user, r.PathValue("matchID"))
+	switch {
+	case err == nil:
+		w.WriteHeader(204)
+	case errors.Is(err, domain.ErrNotFound):
+		httpx.Error(w, 404, "match not found")
+	case errors.Is(err, domain.ErrForbidden):
+		httpx.Error(w, 403, "operation forbidden")
+	case errors.Is(err, domain.ErrValidation):
+		httpx.Error(w, 422, "invalid match ID")
+	default:
+		httpx.Error(w, 500, "internal server error")
+	}
 }
 
 // eligibilityErrors are the caller's own state; their messages are safe to show.

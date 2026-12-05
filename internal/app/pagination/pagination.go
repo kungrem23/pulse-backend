@@ -105,7 +105,7 @@ func Encode(position domain.PagePosition, scope Scope, userID string) (string, e
 }
 
 func validScope(scope Scope) bool {
-	return scope == Feed || scope == Matches
+	return scope == Feed || scope == Matches || scope == "likes" || scope == "reports" || scope == "notifications" || scope == "conversations" || strings.HasPrefix(string(scope), "messages:")
 }
 
 // UUIDs must use the standard hyphenated form, not URNs or compact hex.

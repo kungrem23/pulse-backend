@@ -30,13 +30,16 @@ type sleepResponse struct {
 }
 
 type profileResponse struct {
-	UserID     string `json:"user_id"`
-	Name       string `json:"name"`
-	Bio        string `json:"bio"`
-	Age        int    `json:"age"`
-	Sex        string `json:"sex"`
-	City       string `json:"city"`
-	IsSleeping bool   `json:"is_sleeping"`
+	TextStatus        string `json:"text_status"`
+	TextPolicyVersion string `json:"text_policy_version"`
+	AdminHidden       bool   `json:"admin_hidden"`
+	UserID            string `json:"user_id"`
+	Name              string `json:"name"`
+	Bio               string `json:"bio"`
+	Age               int    `json:"age"`
+	Sex               string `json:"sex"`
+	City              string `json:"city"`
+	IsSleeping        bool   `json:"is_sleeping"`
 }
 
 type preferencesResponse struct {
@@ -59,7 +62,7 @@ type viewResponse struct {
 }
 
 func newProfileResponse(profile domain.Profile) profileResponse {
-	return profileResponse{
+	return profileResponse{TextStatus: profile.TextStatus, TextPolicyVersion: profile.TextPolicyVersion, AdminHidden: profile.AdminHidden,
 		UserID:     profile.UserID,
 		Name:       profile.Name,
 		Bio:        profile.Bio,

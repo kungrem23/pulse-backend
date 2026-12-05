@@ -32,9 +32,6 @@ func (s *service) Login(ctx context.Context, command LoginCommand) (Session, err
 		}
 		return Session{}, fmt.Errorf("verify user password: %w", err)
 	}
-	if user.IsBlocked {
-		return Session{}, ErrUserBlocked
-	}
 
 	return s.startSession(ctx, user.ID)
 }

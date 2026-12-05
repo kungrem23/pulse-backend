@@ -21,7 +21,7 @@ func TestProfileSaveIsAtomic(t *testing.T) {
 	profiles := postgres.NewProfileRepository(pool)
 
 	// Bypasses app validation so that the profile write fails after users.age was updated.
-	_, err = profiles.Save(ctx, domain.Profile{
+	_, err = profiles.Save(ctx, domain.Profile{TextStatus: "approved", TextPolicyVersion: "2026-11-15.1",
 		UserID: user.ID, Name: "Анна", Bio: strings.Repeat("ж", 501), Age: 30, Sex: domain.SexFemale, City: "Москва",
 	})
 	if err == nil {
@@ -42,7 +42,7 @@ func TestProfileSaveIsAtomic(t *testing.T) {
 func TestProfileSaveForMissingUser(t *testing.T) {
 	profiles := postgres.NewProfileRepository(pgtest.NewDatabase(t))
 	for _, id := range []string{"00000000-0000-0000-0000-000000000000", "not-a-uuid"} {
-		_, err := profiles.Save(context.Background(), domain.Profile{
+		_, err := profiles.Save(context.Background(), domain.Profile{TextStatus: "approved", TextPolicyVersion: "2026-11-15.1",
 			UserID: id, Name: "Анна", Age: 30, Sex: domain.SexFemale, City: "Москва",
 		})
 		if !errors.Is(err, domain.ErrNotFound) {

@@ -25,7 +25,7 @@ func TestPhotoRepositoryOwnershipAndPositions(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := profiles.Save(ctx, domain.Profile{UserID: user.ID, Name: "Анна", Age: 25, Sex: domain.SexFemale, City: "Москва"}); err != nil {
+		if _, err := profiles.Save(ctx, domain.Profile{TextStatus: "approved", TextPolicyVersion: "2026-11-15.1", UserID: user.ID, Name: "Анна", Age: 25, Sex: domain.SexFemale, City: "Москва"}); err != nil {
 			t.Fatal(err)
 		}
 		return user.ID
@@ -96,7 +96,7 @@ func TestPhotoRepositoryConcurrentPosition(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := postgres.NewProfileRepository(pool).Save(ctx, domain.Profile{UserID: user.ID, Name: "Анна", Age: 25, Sex: domain.SexFemale, City: "Москва"}); err != nil {
+	if _, err := postgres.NewProfileRepository(pool).Save(ctx, domain.Profile{TextStatus: "approved", TextPolicyVersion: "2026-11-15.1", UserID: user.ID, Name: "Анна", Age: 25, Sex: domain.SexFemale, City: "Москва"}); err != nil {
 		t.Fatal(err)
 	}
 	photos := postgres.NewPhotoRepository(pool)

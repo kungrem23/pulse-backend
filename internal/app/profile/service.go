@@ -69,10 +69,11 @@ type service struct {
 	profiles domain.ProfileRepository
 	photos   domain.PhotoRepository
 	storage  domain.PhotoStorage
+	policy   domain.TextPolicy
 }
 
-func NewService(profiles domain.ProfileRepository, photos domain.PhotoRepository, storage domain.PhotoStorage) Service {
-	return &service{profiles: profiles, photos: photos, storage: storage}
+func NewService(profiles domain.ProfileRepository, photos domain.PhotoRepository, storage domain.PhotoStorage, policy domain.TextPolicy) Service {
+	return &service{profiles: profiles, photos: photos, storage: storage, policy: policy}
 }
 
 func (s *service) Get(ctx context.Context, userID string) (View, error) {
@@ -111,6 +112,16 @@ func (s *service) Update(ctx context.Context, command UpdateCommand) (domain.Pro
 	if err != nil {
 		return domain.Profile{}, err
 	}
+	if s.policy == nil {
+		return domain.Profile{}, errors.New("text policy unavailable")
+	}
+	for _, text := range []string{profile.Name, profile.City, profile.Bio} {
+		if err := s.policy.Check(text); err != nil {
+			return domain.Profile{}, err
+		}
+	}
+	profile.TextStatus = "approved"
+	profile.TextPolicyVersion = s.policy.Version()
 	saved, err := s.profiles.Save(ctx, profile)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {

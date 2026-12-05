@@ -38,6 +38,7 @@ const (
 )
 
 type Admin struct {
+	Active       bool   `json:"active"`
 	ID           string `json:"id"`
 	Username     string `json:"username"`
 	PasswordHash string `json:"-"`
@@ -55,19 +56,23 @@ type User struct {
 
 // RefreshSession stores only a hash of the refresh credential, never the raw token.
 type RefreshSession struct {
-	UserID    string
-	TokenHash string
-	ExpiresAt time.Time
+	SessionKey string
+	UserID     string
+	TokenHash  string
+	ExpiresAt  time.Time
 }
 
 type Profile struct {
-	UserID     string `json:"user_id"`
-	Name       string `json:"name"`
-	Bio        string `json:"bio"`
-	Age        int    `json:"age"`
-	Sex        Sex    `json:"sex"`
-	City       string `json:"city"`
-	IsSleeping bool   `json:"is_sleeping"`
+	TextStatus        string `json:"text_status"`
+	TextPolicyVersion string `json:"text_policy_version"`
+	AdminHidden       bool   `json:"admin_hidden"`
+	UserID            string `json:"user_id"`
+	Name              string `json:"name"`
+	Bio               string `json:"bio"`
+	Age               int    `json:"age"`
+	Sex               Sex    `json:"sex"`
+	City              string `json:"city"`
+	IsSleeping        bool   `json:"is_sleeping"`
 }
 
 type Preferences struct {
@@ -93,7 +98,7 @@ type Match struct {
 	CreatedAt      time.Time `json:"created_at"`
 }
 
-// Conversation is a separate post-MVP resource. Closing it preserves history.
+// Conversation is a separate resource. Closing it preserves history.
 type Conversation struct {
 	ID        string     `json:"id"`
 	Kind      string     `json:"kind"`
@@ -104,13 +109,15 @@ type Conversation struct {
 }
 
 type Message struct {
-	ID             string    `json:"id"`
-	ConversationID string    `json:"conversation_id"`
-	SenderType     string    `json:"sender_type"`
-	SenderID       *string   `json:"sender_id,omitempty"`
-	Text           string    `json:"text"`
-	ReplyToID      *string   `json:"reply_to_id,omitempty"`
-	CreatedAt      time.Time `json:"created_at"`
+	Sequence        int64     `json:"sequence"`
+	ClientMessageID string    `json:"client_message_id"`
+	ID              string    `json:"id"`
+	ConversationID  string    `json:"conversation_id"`
+	SenderType      string    `json:"sender_type"`
+	SenderID        *string   `json:"sender_id,omitempty"`
+	Text            string    `json:"text"`
+	ReplyToID       *string   `json:"reply_to_id,omitempty"`
+	CreatedAt       time.Time `json:"created_at"`
 }
 
 type Report struct {

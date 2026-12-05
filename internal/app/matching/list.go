@@ -78,6 +78,6 @@ func (s *service) summary(ctx context.Context, owner string, entry domain.MatchW
 		}
 		partner.PhotoURL = url
 	}
-	// ConversationID stays nil in MVP: chat is not created with a match.
-	return MatchSummary{ID: match.ID, Status: match.Status, CreatedAt: match.CreatedAt, User: partner}, nil
+	// New matches and migrated pairs expose their separate conversation.
+	return MatchSummary{ConversationID: match.ConversationID, ID: match.ID, Status: match.Status, CreatedAt: match.CreatedAt, User: partner}, nil
 }

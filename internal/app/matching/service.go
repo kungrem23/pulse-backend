@@ -25,7 +25,7 @@ type PublicUserSummary struct {
 }
 
 // MatchSummary is the application result for a participant's match list.
-// ConversationID remains nil in MVP; chat fields are not required.
+// ConversationID refers to the separate dating conversation.
 type MatchSummary struct {
 	ID             string
 	Status         string
@@ -42,6 +42,6 @@ type Service interface {
 	// List uses MatchRepository plus PhotoStorage to assemble public partner
 	// summaries; sleeping/incomplete profiles can still read existing matches.
 	List(context.Context, string, domain.PageRequest) (domain.Page[MatchSummary], error)
-	// Close is post-MVP. The pair remains permanently excluded from discovery.
+	// Close permanently disables writing while preserving history.
 	Close(context.Context, string, string) error
 }

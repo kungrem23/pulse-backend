@@ -76,7 +76,7 @@ func TestGetWithoutPreferencesReturnsNullAndEmptyPhotos(t *testing.T) {
 	}}
 	response := serve(service, http.MethodGet, "")
 
-	want := `{"profile":{"user_id":"11111111-1111-4111-8111-111111111111","name":"Анна","bio":"","age":25,"sex":"female","city":"Москва","is_sleeping":false},"preferences":null,"photos":[]}`
+	want := `{"profile":{"text_status":"","text_policy_version":"","admin_hidden":false,"user_id":"11111111-1111-4111-8111-111111111111","name":"Анна","bio":"","age":25,"sex":"female","city":"Москва","is_sleeping":false},"preferences":null,"photos":[]}`
 	if response.Code != http.StatusOK || strings.TrimSpace(response.Body.String()) != want {
 		t.Fatalf("unexpected response %d: %s", response.Code, response.Body)
 	}

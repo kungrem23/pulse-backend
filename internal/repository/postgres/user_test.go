@@ -38,7 +38,7 @@ func TestUserRepositoryCreateAndFind(t *testing.T) {
 			t.Fatalf("unexpected user: %+v", found)
 		}
 	}
-	if _, err := postgres.NewProfileRepository(pool).Save(ctx, domain.Profile{
+	if _, err := postgres.NewProfileRepository(pool).Save(ctx, domain.Profile{TextStatus: "approved", TextPolicyVersion: "2026-11-15.1",
 		UserID: created.ID, Name: "Анна", Age: 18, Sex: domain.SexFemale, City: "Москва",
 	}); err != nil {
 		t.Fatal(err)

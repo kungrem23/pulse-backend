@@ -3,7 +3,6 @@ package httpapi_test
 import (
 	"context"
 	"encoding/json"
-	httpapi "github.com/kungrem23/pulse-backend/internal/transport/http"
 	"io"
 	"log/slog"
 	"net/http"
@@ -15,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"golang.org/x/crypto/bcrypt"
 
+	"github.com/kungrem23/pulse-backend/internal/app/adminauth"
 	appauth "github.com/kungrem23/pulse-backend/internal/app/auth"
 	appdiscovery "github.com/kungrem23/pulse-backend/internal/app/discovery"
 	appmatching "github.com/kungrem23/pulse-backend/internal/app/matching"
@@ -24,12 +24,18 @@ import (
 	"github.com/kungrem23/pulse-backend/internal/repository/postgres"
 	"github.com/kungrem23/pulse-backend/internal/security"
 	"github.com/kungrem23/pulse-backend/internal/testsupport/pgtest"
+	"github.com/kungrem23/pulse-backend/internal/textpolicy"
+	httpapi "github.com/kungrem23/pulse-backend/internal/transport/http"
+	httprelease "github.com/kungrem23/pulse-backend/internal/transport/http/release"
 )
 
 type integrationServer struct {
-	pool    *pgxpool.Pool
-	tokens  *security.TokenIssuer
-	storage domain.PhotoStorage
+	release   *httprelease.Handler
+	adminAuth adminauth.Service
+	likes     appdiscovery.Service
+	pool      *pgxpool.Pool
+	tokens    *security.TokenIssuer
+	storage   domain.PhotoStorage
 }
 
 func newIntegrationServer(t *testing.T) *integrationServer {
@@ -90,13 +96,14 @@ func (s *integrationServer) router(t *testing.T) http.Handler {
 	return httpapi.NewRouter(httpapi.Dependencies{
 		Logger:   slog.New(slog.NewTextHandler(io.Discard, nil)),
 		Database: s.pool,
+		Release:  s.release, AdminAuth: s.adminAuth, Likes: s.likes, CORSOrigins: []string{"https://pulse.test"},
 		Auth: appauth.NewService(
 			postgres.NewUserRepository(s.pool),
 			postgres.NewRefreshSessionRepository(s.pool),
 			passwords,
 			s.tokens,
 		),
-		Profile: appprofile.NewService(postgres.NewProfileRepository(s.pool), photos, s.storage),
+		Profile: appprofile.NewService(postgres.NewProfileRepository(s.pool), photos, s.storage, textpolicy.Default()),
 		Media:   appmedia.NewService(photos, s.storage),
 		Discovery: appdiscovery.NewService(
 			postgres.NewDiscoveryRepository(s.pool), postgres.NewSearchStateRepository(s.pool), s.storage,
@@ -232,8 +239,8 @@ func TestAuthHTTPWithPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	response = post("/api/v1/auth/login", `{"email":"new.user@example.com","password":"password123"}`)
-	if response.Code != http.StatusForbidden {
-		t.Fatalf("blocked login: expected 403, got %d: %s", response.Code, response.Body)
+	if response.Code != http.StatusOK {
+		t.Fatalf("blocked support login: expected 200, got %d: %s", response.Code, response.Body)
 	}
 }
 

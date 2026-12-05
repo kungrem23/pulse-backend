@@ -75,7 +75,7 @@ SELECT EXISTS (SELECT 1 FROM swipes
 `
 	// $1 canonical person1 UUID, $2 person2 UUID. INSERT active match once.
 	// Return id::text, person1_id::text, person2_id::text, status, created_at.
-	// No conversation, deletion, reopening or overwriting of any existing pair.
+	// Conversation and outbox events are inserted in the same transaction.
 	insertSwipeMatchQuery = `
 INSERT INTO matches (person1_id, person2_id)
 VALUES ($1::uuid, $2::uuid)
@@ -183,6 +183,17 @@ func (r *SwipeRepository) saveOnce(ctx context.Context, from, to string, isLike 
 			if err := tx.QueryRow(ctx, insertSwipeMatchQuery, left, right).Scan(&match.ID, &match.Person1ID, &match.Person2ID, &match.Status, &match.CreatedAt); err != nil {
 				return nil, swipeWriteError("insert match", err)
 			}
+			var conversation string
+			if err := tx.QueryRow(ctx, `INSERT INTO conversations(kind,match_id) VALUES('dating',$1::uuid) RETURNING id::text`, match.ID).Scan(&conversation); err != nil {
+				return nil, err
+			}
+			match.ConversationID = &conversation
+			for _, recipient := range []string{left, right} {
+				if err := emitNotification(ctx, tx, recipient, "match.created", match.ID, "Новый мэтч", "У вас новая взаимная симпатия", &conversation, nil); err != nil {
+					return nil, err
+				}
+			}
+
 		}
 	}
 	if err := tx.Commit(ctx); err != nil {

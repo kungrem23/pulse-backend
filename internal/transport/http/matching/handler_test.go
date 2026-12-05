@@ -29,10 +29,12 @@ func (authenticatorStub) Authenticate(context.Context, string) (string, error) {
 }
 
 type serviceStub struct {
-	match   *domain.Match
-	err     error
-	calls   int
-	command appmatching.SwipeCommand
+	closeUser  string
+	closeMatch string
+	match      *domain.Match
+	err        error
+	calls      int
+	command    appmatching.SwipeCommand
 
 	page        domain.Page[appmatching.MatchSummary]
 	listCalls   int
@@ -52,8 +54,10 @@ func (s *serviceStub) List(_ context.Context, userID string, request domain.Page
 	return s.page, s.err
 }
 
-func (s *serviceStub) Close(context.Context, string, string) error {
-	return errors.New("unexpected call")
+func (s *serviceStub) Close(_ context.Context, user, id string) error {
+	s.closeUser = user
+	s.closeMatch = id
+	return s.err
 }
 
 func serve(service appmatching.Service, method, path, body string) *httptest.ResponseRecorder {
@@ -201,10 +205,11 @@ func TestSwipeRequiresAuthentication(t *testing.T) {
 	}
 }
 
-func TestCloseMatchStaysNotImplemented(t *testing.T) {
-	response := serve(&serviceStub{}, http.MethodDelete, "/api/v1/matches/"+matchID, "")
-	if response.Code != http.StatusNotImplemented {
-		t.Fatalf("expected 501, got %d", response.Code)
+func TestCloseMatchUsesAuthenticatedOwner(t *testing.T) {
+	service := &serviceStub{}
+	response := serve(service, http.MethodDelete, "/api/v1/matches/"+matchID, "")
+	if response.Code != 204 || service.closeUser != callerID || service.closeMatch != matchID {
+		t.Fatalf("close route: %d owner %s match %s", response.Code, service.closeUser, service.closeMatch)
 	}
 }
 

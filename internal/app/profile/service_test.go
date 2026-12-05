@@ -3,6 +3,7 @@ package profile
 import (
 	"context"
 	"errors"
+	"github.com/kungrem23/pulse-backend/internal/textpolicy"
 	"strings"
 	"testing"
 
@@ -34,7 +35,7 @@ func (s *photoStorageStub) URL(_ context.Context, key string) (string, error) {
 }
 
 func newTestService(profiles domain.ProfileRepository) Service {
-	return NewService(profiles, &photoRepositoryStub{}, &photoStorageStub{})
+	return NewService(profiles, &photoRepositoryStub{}, &photoStorageStub{}, textpolicy.Default())
 }
 
 func TestGetPhotoURLsAndFailures(t *testing.T) {
@@ -44,7 +45,7 @@ func TestGetPhotoURLsAndFailures(t *testing.T) {
 		{ID: "p3", UserID: "owner", ObjectKey: "private/third", Position: 3},
 	}}
 	storage := &photoStorageStub{}
-	service := NewService(profiles, photos, storage)
+	service := NewService(profiles, photos, storage, textpolicy.Default())
 	view, err := service.Get(context.Background(), "owner")
 	if err != nil || photos.userID != "owner" || len(view.Photos) != 2 ||
 		view.Photos[0] != (media.Photo{ID: "p1", URL: "https://photos.example.test/fresh-url", Position: 1}) ||
@@ -126,7 +127,7 @@ func TestUpdateNormalizesAndSaves(t *testing.T) {
 	if err != nil {
 		t.Fatalf("update: %v", err)
 	}
-	want := domain.Profile{UserID: "user-1", Name: "Анна", Bio: "", Age: 25, Sex: domain.SexFemale, City: "Москва"}
+	want := domain.Profile{TextStatus: "approved", TextPolicyVersion: textpolicy.Default().Version(), UserID: "user-1", Name: "Анна", Bio: "", Age: 25, Sex: domain.SexFemale, City: "Москва"}
 	if len(repository.saved) != 1 || repository.saved[0] != want {
 		t.Fatalf("expected %+v to be saved, got %+v", want, repository.saved)
 	}

@@ -3,6 +3,14 @@ package main
 import (
 	"context"
 	"errors"
+	"github.com/kungrem23/pulse-backend/internal/app/adminauth"
+	"github.com/kungrem23/pulse-backend/internal/app/delivery"
+	"github.com/kungrem23/pulse-backend/internal/app/identity"
+	apprelease "github.com/kungrem23/pulse-backend/internal/app/release"
+	"github.com/kungrem23/pulse-backend/internal/push"
+	"github.com/kungrem23/pulse-backend/internal/realtime"
+	"github.com/kungrem23/pulse-backend/internal/textpolicy"
+	httprelease "github.com/kungrem23/pulse-backend/internal/transport/http/release"
 	"log/slog"
 	"net/http"
 	"os"
@@ -72,10 +80,38 @@ func main() {
 	}
 
 	photos := postgres.NewPhotoRepository(db)
+	policy := textpolicy.Default()
+	releaseRepo := postgres.NewReleaseRepository(db, policy)
+	if _, err := releaseRepo.ScanProfiles(ctx); err != nil {
+		logger.Error("profile text scan failed")
+		os.Exit(1)
+	}
+	users := postgres.NewUserRepository(db)
+	admins := postgres.NewAdminRepository(db)
+	userSessions := postgres.NewRefreshSessionRepository(db)
+	adminSessions := postgres.NewAdminRefreshSessionRepository(db)
+	adminAuth := adminauth.NewPersistent(admins, security.NewDefaultPasswordManager(), tokens, adminSessions)
+	identityService := identity.New(tokens, users, admins, userSessions, adminSessions)
+	pushSender, err := push.New(push.Config{PublicKey: cfg.VAPIDPublicKey, PrivateKey: cfg.VAPIDPrivateKey, Subject: cfg.VAPIDSubject})
+	if err != nil {
+		logger.Error("invalid VAPID configuration; generate persistent keys before startup")
+		os.Exit(1)
+	}
+	hub := realtime.New(identityService, cfg.CORSOrigins)
+	hub.Allowed = releaseRepo.EventAllowed
+	defer hub.Close()
+	releaseService := apprelease.New(releaseRepo, policy, pushSender, photos, photoStore)
+	worker := &delivery.Worker{Repo: releaseRepo, Push: pushSender, Realtime: hub}
+	workerDone := make(chan struct{})
+	go func() { defer close(workerDone); worker.Run(ctx) }()
+
 	server := &http.Server{
 		Addr: cfg.HTTPAddr,
 		Handler: httpapi.NewRouter(httpapi.Dependencies{
 			Logger:          logger,
+			AdminAuth:       adminAuth,
+			Release:         &httprelease.Handler{Service: releaseService, Identity: identityService, Admin: adminAuth, Hub: hub},
+			Likes:           appdiscovery.NewLikesService(postgres.NewLikesRepository(db), postgres.NewSearchStateRepository(db), photoStore),
 			Database:        db,
 			CORSOrigins:     cfg.CORSOrigins,
 			AuthRateLimiter: limiter,
@@ -86,7 +122,7 @@ func main() {
 				tokens,
 			),
 			PhotoStore: photoStore,
-			Profile:    appprofile.NewService(postgres.NewProfileRepository(db), photos, photoStore),
+			Profile:    appprofile.NewService(postgres.NewProfileRepository(db), photos, photoStore, textpolicy.Default()),
 			Media:      appmedia.NewService(photos, photoStore),
 			Discovery: appdiscovery.NewService(
 				postgres.NewDiscoveryRepository(db), postgres.NewSearchStateRepository(db), photoStore,
@@ -110,6 +146,8 @@ func main() {
 	}()
 
 	<-ctx.Done()
+	hub.Close()
+	<-workerDone
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), cfg.ShutdownTimeout)
 	defer cancel()
 	if err := server.Shutdown(shutdownCtx); err != nil {
