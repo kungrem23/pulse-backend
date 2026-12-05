@@ -1,16 +1,13 @@
 # Pulse backend
 
-Сервер сервиса знакомств 18+: регистрация, анкеты/фото, взаимные фильтры,
-входящие лайки, мэтчи, чат, поддержка и административное API. Следующий серверный
-релиз подключён в `cmd/api`: локальная словарная проверка, WebSocket, уведомления,
-outbox и encrypted Web Push. Frontend и service worker создаёт другая команда.
+Сервер сервиса знакомств 18+: регистрация, анкеты и фотографии, взаимные фильтры,
+входящие лайки, мэтчи, чат, поддержка и административное API. В `cmd/api` также
+подключены словарная проверка анкет, WebSocket, уведомления и Web Push.
 
 Контракты и инструкции:
 
 - [OpenAPI 0.3.0](api/openapi.yaml) — HTTP DTO, права, ошибки и статусы операций.
 - [Realtime v1](api/realtime-v1.md) — tickets, кадры, аудитория и REST catch-up.
-- Локальные инструкции `AGENTS.md` и контекст `AI/`
-  исключены `.gitignore` и требуют отдельной передачи на другую машину.
 
 ## Правила и устройство
 
@@ -35,48 +32,57 @@ internal/app/identity проверяет живые user/admin sessions, interna
 доставляет outbox. JWT/bcrypt — internal/security, tickets/hub — internal/realtime,
 Web Push/SSRF — internal/push. Все SQL находятся в internal/repository/postgres.
 
-## Настройка и запуск
+## Локальный запуск через Docker Compose
 
-Нужны Docker/Compose v2 и Go для локальных команд. `.env.example` описывает
-переменные; существующий `.env` не перезаписывайте и не публикуйте. Compose читает
-его для подстановки, Go на хосте самостоятельно `.env` не загружает.
-
-DB_HOST/PORT/USER/PASSWORD/NAME/SSLMODE задаются отдельно; DATABASE_URL входной
-переменной не является. В Compose DB_HOST=db, S3_ENDPOINT=http://minio:9000.
-S3_PUBLIC_ENDPOINT должен быть доступен браузеру; по умолчанию localhost и
-S3_PUBLISHED_PORT (9000). Readiness проверяет PostgreSQL и bucket MinIO.
-Примерные credentials из .env.example предназначены только для local/test.
-
-Перед первым запуском один раз создайте постоянные VAPID keys:
+Выполняйте команды из `pulse-backend`, не из родительского каталога. Нужны
+Docker с Compose v2 и Go для генерации ключей. При первом запуске подготовьте
+`.env` и ключи VAPID. Если файлы уже есть, команды их не перезапишут:
 
 ```sh
-go run ./cmd/vapid-keygen /private/path/pulse-vapid.env
+test -e .env || cp .env.example .env
+mkdir -p "$HOME/.config/pulse"
+test -e "$HOME/.config/pulse/vapid.env" || go run ./cmd/vapid-keygen "$HOME/.config/pulse/vapid.env"
 ```
 
-Команда пишет новый файл с правами 0600, не печатает ключи и не перезаписывает
-существующий. Без вывода содержимого загрузите VAPID_PUBLIC_KEY/VAPID_PRIVATE_KEY
-в окружение или свой secret manager; задайте VAPID_SUBJECT (mailto:contact либо
-HTTPS contact URL). Не добавляйте сгенерированный файл в Git. Некорректная VAPID
-конфигурация останавливает запуск. Ключи сохраняются между перезапусками.
-
-CORS_ALLOWED_ORIGINS — точные HTTP(S) origins через запятую; без wildcard/credentials.
-Локальный Compose по умолчанию разрешает фронт на http://localhost:5173.
-Этот же список применяется к WebSocket. Явно пустое значение отключает CORS
-и браузерный WebSocket; при смене адреса или порта фронта укажите новый origin.
-Для удалённого браузера нужны HTTPS/WSS.
-Auth limiter локален для процесса/IP: defaults 30 запросов/минуту на auth-маршрут,
-100000 ключей; переменные AUTH_RATE_LIMIT_*. X-Forwarded-For не считается доверенным.
-За proxy клиенты делят бюджет IP proxy до отдельной настройки доверенных адресов.
+Запустите бэкенд вместе с PostgreSQL и MinIO. Если используете существующую БД,
+сначала проверьте раздел [«Миграции и прежний volume»](#миграции-и-прежний-volume).
 
 ```sh
-docker compose up --build --detach
-curl --fail http://localhost:8080/health/live
+VAPID_SUBJECT=mailto:dev@example.com CORS_ALLOWED_ORIGINS=http://localhost:5173 \
+  docker compose --env-file .env --env-file "$HOME/.config/pulse/vapid.env" \
+  up -d --build backend
+```
+
+Файл VAPID не добавляйте в Git и не пересоздавайте между запусками. Для локальной
+работы `mailto:dev@example.com` достаточно; вне локального стенда укажите рабочий
+контакт `mailto:…` или HTTPS-адрес. Без корректной конфигурации VAPID бэкенд не стартует.
+
+Дождитесь, пока `db-schema` и `minio-init` завершатся с кодом `0`, затем проверьте:
+
+```sh
 curl --fail http://localhost:8080/health/ready
 ```
 
-API — localhost:8080, PostgreSQL — localhost:5432, S3 — localhost:9000, MinIO Console —
-localhost:9001. db-schema/minio-init должны завершиться с кодом 0. Остановка с
-сохранением данных: `docker compose down`. При запуске не удаляйте volumes.
+API доступен на `http://localhost:8080/api/v1`, PostgreSQL — на `localhost:5432`,
+S3 — на `localhost:9000`, консоль MinIO — на `http://localhost:9001`.
+Фронт запускается отдельно через Compose из `pulse-frontend` и открывается
+по `http://localhost:5173`. Логи бэкенда: `docker compose logs -f backend`.
+Остановка с сохранением данных: `docker compose down` (без `-v`).
+
+### Настройки подключения
+
+`.env.example` содержит локальные настройки. Compose читает `.env` для подстановки,
+а Go на хосте не загружает его автоматически. В Compose `DB_HOST=db` и
+`S3_ENDPOINT=http://minio:9000`. `S3_PUBLIC_ENDPOINT` должен быть доступен браузеру
+для загрузки фотографий; по умолчанию это `http://localhost:9000`.
+`/health/ready` проверяет PostgreSQL и бакет MinIO.
+
+`CORS_ALLOWED_ORIGINS` принимает точные HTTP(S) origins через запятую и применяется
+к HTTP и WebSocket. Локальный Compose по умолчанию разрешает `http://localhost:5173`.
+Явно пустое значение запрещает кросс-доменные запросы и браузерные WebSocket.
+Если меняете адрес фронта, укажите его в CORS; вне локального стенда используйте HTTPS/WSS.
+Лимит авторизации — 30 запросов в минуту на маршрут и IP по умолчанию, настройки
+`AUTH_RATE_LIMIT_*`. За прокси клиенты делят бюджет его IP.
 
 Bootstrap admin на явно выбранной DB_* базе:
 `go run ./cmd/admin-bootstrap operator`. Пароль передаётся через stdin, не аргумент
@@ -112,7 +118,7 @@ active/closed match без событий новых мэтчей. Перед з
 ## Проверки и границы приёмки
 
 ```sh
-gofmt -w cmd internal
+gofmt -l cmd internal
 go test ./...
 go vet ./...
 docker compose config --quiet
@@ -127,10 +133,10 @@ verify-next-release создаёт свои PostgreSQL/MinIO и volumes со с�
 фото, ограничения и восстановление outbox; finally удаляет только свои ресурсы.
 Migrations проверяются и на непустой UUID-базе, включая повтор backfill.
 
-Для ручного запуска PostgreSQL tests требуется PULSE_TEST_DATABASE_URL отдельного
-сервера с правом CREATE DATABASE. Для tagged S3 tests нужны S3_* изолированного
-MinIO с существующим bucket. Без настроек эти тесты пропускаются; используйте
-указанный script, чтобы проверки действительно выполнились. Дополнительный
+Для PostgreSQL-тестов задайте `PULSE_TEST_DATABASE_URL` отдельного сервера с правом
+`CREATE DATABASE`, иначе они пропускаются. Для прогона с тегом `integration`
+задайте также `S3_*` изолированного MinIO с существующим бакетом; скрипт
+`verify-next-release.py` поднимает и настраивает оба сервиса сам. Дополнительный
 scripts/verify-environment.sh проверяет изолированный Compose build/runtime,
 health, MinIO failure/recovery, SQL-инварианты и legacy guard.
 
