@@ -41,10 +41,10 @@ func TestSessionLifecycleWithPostgres(t *testing.T) {
 		return server.do(t, "/api/v1/auth/refresh", `{"refresh_token":"`+token+`"}`, "")
 	}
 
-	registered := server.do(t, "/api/v1/auth/register", `{"email":"a@example.com","password":"password123"}`, "")
+	registered := server.do(t, "/api/v1/auth/register", `{"email":"a@example.com","password":"password123","age":18}`, "")
 	expect(registered, http.StatusCreated, "register A")
 	first := decodeSession(t, registered)
-	other := server.do(t, "/api/v1/auth/register", `{"email":"b@example.com","password":"password123"}`, "")
+	other := server.do(t, "/api/v1/auth/register", `{"email":"b@example.com","password":"password123","age":18}`, "")
 	expect(other, http.StatusCreated, "register B")
 	foreign := decodeSession(t, other)
 
@@ -110,7 +110,8 @@ func TestSessionLifecycleWithPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	login = server.do(t, "/api/v1/auth/login", `{"email":"b@example.com","password":"password123"}`, "")
-	expect(login, http.StatusForbidden, "blocked login")
+	expect(login, http.StatusOK, "blocked support login")
+	expect(server.get(t, "/api/v1/profile", decodeSession(t, login).AccessToken), http.StatusForbidden, "support login cannot access profile")
 	expect(server.get(t, "/api/v1/profile", foreign.AccessToken), http.StatusForbidden, "blocked user with a still valid access token")
 	expect(server.get(t, "/api/v1/profile", current.AccessToken), http.StatusNotFound, "active user without a profile passes authentication")
 	expect(server.get(t, "/api/v1/profile", current.RefreshToken), http.StatusUnauthorized, "refresh token used as access")

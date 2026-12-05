@@ -138,7 +138,7 @@ func (f *releaseFixture) request(t *testing.T, method, path, body, token string,
 }
 func (f *releaseFixture) person(t *testing.T, email, sex string) (string, sessionTokens) {
 	t.Helper()
-	res := f.request(t, "POST", "/api/v1/auth/register", fmt.Sprintf(`{"email":%q,"password":"password123"}`, email), "", 201)
+	res := f.request(t, "POST", "/api/v1/auth/register", fmt.Sprintf(`{"email":%q,"password":"password123","age":18}`, email), "", 201)
 	var reg struct {
 		User domain.User `json:"user"`
 	}

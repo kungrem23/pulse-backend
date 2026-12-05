@@ -17,9 +17,10 @@ func (s *service) startSession(ctx context.Context, userID string) (Session, err
 		return Session{}, fmt.Errorf("issue user session: %w", err)
 	}
 	err = s.sessions.Create(ctx, domain.RefreshSession{
-		UserID:    userID,
-		TokenHash: hashRefreshToken(pair.RefreshToken),
-		ExpiresAt: pair.RefreshExpiresAt,
+		UserID:     userID,
+		SessionKey: pair.SessionKey,
+		TokenHash:  hashRefreshToken(pair.RefreshToken),
+		ExpiresAt:  pair.RefreshExpiresAt,
 	})
 	if err != nil {
 		return Session{}, fmt.Errorf("store refresh session: %w", err)
@@ -44,14 +45,21 @@ func (s *service) Refresh(ctx context.Context, command RefreshCommand) (Session,
 		return Session{}, ErrUserBlocked
 	}
 
-	pair, err := s.tokens.Issue(user.ID, security.UserPrincipal)
+	var pair security.TokenPair
+	if claims.SessionKey == "" {
+		// Tokens issued before session keys get their key at the first successful rotation.
+		pair, err = s.tokens.Issue(user.ID, security.UserPrincipal)
+	} else {
+		pair, err = s.tokens.IssueForSession(user.ID, security.UserPrincipal, claims.SessionKey)
+	}
 	if err != nil {
 		return Session{}, fmt.Errorf("issue user session: %w", err)
 	}
 	err = s.sessions.Rotate(ctx, hashRefreshToken(command.RefreshToken), domain.RefreshSession{
-		UserID:    user.ID,
-		TokenHash: hashRefreshToken(pair.RefreshToken),
-		ExpiresAt: pair.RefreshExpiresAt,
+		UserID:     user.ID,
+		SessionKey: pair.SessionKey,
+		TokenHash:  hashRefreshToken(pair.RefreshToken),
+		ExpiresAt:  pair.RefreshExpiresAt,
 	})
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {

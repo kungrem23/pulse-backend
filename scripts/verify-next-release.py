@@ -60,7 +60,7 @@ try:
     run(["go", "test", "-count=1", "-race", "-tags=integration", "./..."], env=env)
     env.update({"PULSE_RESTART_TEST_POSTGRES": PG, "PULSE_RESTART_TEST_MINIO": S3})
     print("Running real backend/PostgreSQL/MinIO restart acceptance", flush=True)
-    run(["go", "test", "-count=1", "-race", "-tags=integration", "./internal/transport/http", "-run", "^TestNextReleaseProcessAndStorageRestart$", "-v"], env=env)
+    run(["go", "test", "-count=1", "-race", "-tags=integration", "./internal/transport/http/tests", "-run", "^TestNextReleaseProcessAndStorageRestart$", "-v"], env=env)
 finally:
     for name in reversed(CREATED_CONTAINERS):
         subprocess.run(["docker", "rm", "-f", name], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

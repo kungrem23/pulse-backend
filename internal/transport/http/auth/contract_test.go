@@ -16,13 +16,14 @@ import (
 
 func TestAuthResponsesMatchOpenAPI(t *testing.T) {
 	spec := contracttest.Load(t)
+	age := 18
 	session := appauth.Session{AccessToken: "access", RefreshToken: "refresh", AccessExpiresAt: time.Now().UTC().Add(time.Minute), RefreshExpiresAt: time.Now().UTC().Add(time.Hour)}
 	for _, test := range []struct {
 		path, body  string
 		service     *authServiceStub
 		contentType string
 	}{
-		{"/api/v1/auth/register", `{"email":"a@example.test","password":"password123"}`, &authServiceStub{registerResult: appauth.Registration{User: domain.User{ID: "11111111-1111-4111-8111-111111111111", Email: "a@example.test", CreatedAt: time.Now().UTC()}, Session: session}}, "application/json"},
+		{"/api/v1/auth/register", `{"email":"a@example.test","password":"password123","age":18}`, &authServiceStub{registerResult: appauth.Registration{User: domain.User{ID: "11111111-1111-4111-8111-111111111111", Email: "a@example.test", Age: &age, CreatedAt: time.Now().UTC()}, Session: session}}, "application/json"},
 		{"/api/v1/auth/register", `{}`, &authServiceStub{registerErr: appauth.ErrInvalidEmail}, "application/json"},
 		{"/api/v1/auth/register", `{}`, &authServiceStub{registerErr: appauth.ErrEmailAlreadyExists}, "application/json"},
 		{"/api/v1/auth/login", `{"email":"a@example.test","password":"password123"}`, &authServiceStub{loginResult: session}, "application/json"},

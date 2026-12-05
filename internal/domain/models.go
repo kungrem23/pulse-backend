@@ -44,7 +44,7 @@ type Admin struct {
 	PasswordHash string `json:"-"`
 }
 
-// User.Age is nil until the user creates a profile.
+// User.Age can be nil for older accounts created before age became mandatory at registration.
 type User struct {
 	ID           string    `json:"id"`
 	Email        string    `json:"email"`

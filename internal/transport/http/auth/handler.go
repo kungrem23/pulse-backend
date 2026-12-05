@@ -36,6 +36,7 @@ func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
 	registration, err := h.service.Register(r.Context(), appauth.RegisterCommand{
 		Email:    request.Email,
 		Password: request.Password,
+		Age:      request.Age,
 	})
 	if err != nil {
 		switch {
@@ -43,6 +44,8 @@ func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
 			httpx.Error(w, http.StatusUnprocessableEntity, "invalid email")
 		case errors.Is(err, appauth.ErrInvalidPassword):
 			httpx.Error(w, http.StatusUnprocessableEntity, "invalid password")
+		case errors.Is(err, appauth.ErrInvalidAge):
+			httpx.ValidationFailed(w, "age", "age must be between 18 and 120")
 		case errors.Is(err, appauth.ErrEmailAlreadyExists):
 			httpx.Error(w, http.StatusConflict, "email already exists")
 		default:
@@ -137,7 +140,7 @@ func (h *Handler) Refresh(w http.ResponseWriter, r *http.Request) {
 
 	session, err := h.service.Refresh(r.Context(), appauth.RefreshCommand{RefreshToken: request.RefreshToken})
 	if err != nil {
-		// A blocked account gets the same 401 as an invalid token; login reports the block.
+		// A blocked account must log in again to get a session for support.
 		if errors.Is(err, appauth.ErrInvalidRefreshToken) || errors.Is(err, appauth.ErrUserBlocked) {
 			httpx.Error(w, http.StatusUnauthorized, "invalid refresh token")
 		} else {

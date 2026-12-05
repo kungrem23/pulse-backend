@@ -8,17 +8,15 @@ outbox и encrypted Web Push. Frontend и service worker создаёт друг
 Контракты и инструкции:
 
 - [OpenAPI 0.3.0](api/openapi.yaml) — HTTP DTO, права, ошибки и статусы операций.
-- [Передача frontend-команде](docs/FRONTEND_INTEGRATION.md) — endpoints, сессии,
-  blocked support, примеры, миграции, bootstrap, VAPID и браузерная интеграция.
 - [Realtime v1](api/realtime-v1.md) — tickets, кадры, аудитория и REST catch-up.
-- [Словарная проверка](docs/TEXT_POLICY.md) — правила, расширение и rollout scan.
-- Локальные инструкции [AGENTS.md](AGENTS.md) и контекст [AI/README.md](AI/README.md)
+- Локальные инструкции `AGENTS.md` и контекст `AI/`
   исключены `.gitignore` и требуют отдельной передачи на другую машину.
 
 ## Правила и устройство
 
-Регистрация только по email/password. Возраст 18–120 обязателен при анкете,
-хранится единожды в nullable users.age; даты рождения нет. City обязателен,
+Регистрация требует email, пароль и целочисленный возраст 18–120. Возраст
+хранится только в `users.age`, а редактируется через анкету; даты рождения нет.
+`NULL` в базе сохраняется для совместимости со старыми аккаунтами. City обязателен,
 но не является фильтром. Пол male/female, предпочтение male/female/any.
 До пяти JPEG/PNG/WebP по 10 MiB, с проверкой реального декодирования и размеров.
 В API выдаются подписанные URL, приватные ключи объектов остаются на сервере.
@@ -80,7 +78,7 @@ localhost:9001. db-schema/minio-init должны завершиться с ко
 
 Bootstrap admin на явно выбранной DB_* базе:
 `go run ./cmd/admin-bootstrap operator`. Пароль передаётся через stdin, не аргумент
-команды; пример скрытого ввода для zsh приведён в FRONTEND_INTEGRATION. Admin login,
+команды; используйте скрытый ввод, чтобы пароль не попал в историю терминала. Admin login,
 refresh/logout используют отдельные реальные серверные sessions.
 
 ## Миграции и прежний volume
@@ -100,8 +98,8 @@ docker compose exec -T db sh -c 'exec psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_U
 ```
 
 Она сохраняет существующие записи и создаёт один dating conversation на каждый
-active/closed match без событий новых мэтчей. Сверка полноты/backfill и порядок
-включения — в FRONTEND_INTEGRATION. Если profile_age_003 ещё отсутствует, сначала
+active/closed match без событий новых мэтчей. Перед запуском проверьте, что у
+каждой существующей пары есть ровно один диалог. Если profile_age_003 ещё отсутствует, сначала
 примените её отдельно; повторно применённые версии не запускать.
 
 При запуске backend выполняет возобновляемый scan анкет по текущему словарю,

@@ -121,7 +121,7 @@ paths:
       x-release: mvp
       x-implementation-status: implemented
       summary: Register a user
-      description: Registers with email and password only. Age is required later when creating a profile.
+      description: Registers with email, password and an integer age from 18 to 120.
       security: []
       requestBody:
         required: true
@@ -159,6 +159,7 @@ paths:
       x-release: mvp
       x-implementation-status: implemented
       summary: Authenticate a user
+      description: Blocked users who log in successfully receive access limited to support and session endpoints; see GET /api/v1/auth/state.
       security: []
       requestBody:
         required: true
@@ -236,7 +237,7 @@ paths:
       description: |
         The supplied refresh token becomes invalid after a successful rotation.
         Of concurrent requests with the same refresh token only one succeeds.
-        A blocked account receives 401 here; login reports the block as 403.
+        A blocked account receives 401 here and must log in again to access support.
       security: []
       requestBody:
         required: true
@@ -277,7 +278,8 @@ paths:
       description: |
         Revokes the caller's refresh session. The refresh token must belong to the
         user of the access token, otherwise 401. Repeating logout returns 204.
-        Already issued access tokens stay valid until they expire.
+        Routes that check for a live session (such as support and realtime) reject
+        that session's access tokens immediately. Other access tokens keep their usual expiry.
       security:
         - bearerAuth: []
       requestBody:
@@ -2084,7 +2086,7 @@ components:
     RegisterRequest:
       type: object
       additionalProperties: false
-      required: [email, password]
+      required: [email, password, age]
       properties:
         email:
           type: string
@@ -2096,6 +2098,10 @@ components:
           minLength: 8
           maxLength: 72
           description: Must contain no more than 72 UTF-8 bytes because bcrypt is used.
+        age:
+          type: integer
+          minimum: 18
+          maximum: 120
 
     LoginRequest:
       type: object
@@ -2142,7 +2148,9 @@ components:
       required: [user, session]
       properties:
         user:
-          $ref: "#/components/schemas/User"
+          allOf:
+            - $ref: "#/components/schemas/User"
+            - required: [age]
         session:
           $ref: "#/components/schemas/Session"
 
@@ -2182,7 +2190,7 @@ components:
           type: string
           format: email
         age:
-          description: Omitted until a profile is created. Stored only in users.age.
+          description: Stored only in users.age. May be omitted for older accounts without a profile.
           type: integer
           minimum: 18
           maximum: 120

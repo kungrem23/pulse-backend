@@ -26,6 +26,9 @@ func (s *service) Register(ctx context.Context, command RegisterCommand) (Regist
 	if err := validatePassword(command.Password); err != nil {
 		return Registration{}, err
 	}
+	if command.Age < domain.MinAge || command.Age > domain.MaxAge {
+		return Registration{}, ErrInvalidAge
+	}
 
 	passwordHash, err := s.passwords.Hash(command.Password)
 	if err != nil {
@@ -34,6 +37,7 @@ func (s *service) Register(ctx context.Context, command RegisterCommand) (Regist
 
 	user, err := s.users.Create(ctx, domain.User{
 		Email:        email,
+		Age:          &command.Age,
 		PasswordHash: passwordHash,
 	})
 	if err != nil {

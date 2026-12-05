@@ -72,11 +72,13 @@ func (s *adminAuthServiceStub) Login(_ context.Context, command adminauth.LoginC
 func TestRegisterCallsServiceAndReturnsRegistration(t *testing.T) {
 	accessExpiresAt := time.Date(2026, time.September, 29, 12, 0, 0, 0, time.UTC)
 	refreshExpiresAt := accessExpiresAt.Add(24 * time.Hour)
+	age := 18
 	service := &authServiceStub{
 		registerResult: appauth.Registration{
 			User: domain.User{
 				ID:        "user-1",
 				Email:     "user@example.com",
+				Age:       &age,
 				CreatedAt: accessExpiresAt,
 			},
 			Session: appauth.Session{
@@ -89,7 +91,7 @@ func TestRegisterCallsServiceAndReturnsRegistration(t *testing.T) {
 	}
 	handler := NewHandler(service, nil)
 	request := httptest.NewRequest(http.MethodPost, "/api/v1/auth/register", bytes.NewBufferString(
-		`{"email":"user@example.com","password":"password123"}`,
+		`{"email":"user@example.com","password":"password123","age":18}`,
 	))
 	response := httptest.NewRecorder()
 
@@ -103,7 +105,7 @@ func TestRegisterCallsServiceAndReturnsRegistration(t *testing.T) {
 	if service.registerCalls != 1 {
 		t.Fatalf("expected one service call, got %d", service.registerCalls)
 	}
-	if service.registerCommand != (appauth.RegisterCommand{Email: "user@example.com", Password: "password123"}) {
+	if service.registerCommand != (appauth.RegisterCommand{Email: "user@example.com", Password: "password123", Age: 18}) {
 		t.Fatalf("unexpected command: %+v", service.registerCommand)
 	}
 
@@ -111,7 +113,8 @@ func TestRegisterCallsServiceAndReturnsRegistration(t *testing.T) {
 	if err := json.NewDecoder(response.Body).Decode(&body); err != nil {
 		t.Fatalf("decode response: %v", err)
 	}
-	if body.User.ID != "user-1" || body.Session.AccessToken != "access-token" || body.Session.TokenType != "Bearer" {
+	if body.User.ID != "user-1" || body.User.Age == nil || *body.User.Age != age ||
+		body.Session.AccessToken != "access-token" || body.Session.TokenType != "Bearer" {
 		t.Fatalf("unexpected response: %+v", body)
 	}
 	if !body.Session.AccessExpiresAt.Equal(accessExpiresAt) || !body.Session.RefreshExpiresAt.Equal(refreshExpiresAt) {
@@ -171,6 +174,7 @@ func TestRegisterMapsApplicationErrors(t *testing.T) {
 	}{
 		{name: "invalid email", err: appauth.ErrInvalidEmail, wantStatus: http.StatusUnprocessableEntity},
 		{name: "invalid password", err: appauth.ErrInvalidPassword, wantStatus: http.StatusUnprocessableEntity},
+		{name: "invalid age", err: appauth.ErrInvalidAge, wantStatus: http.StatusUnprocessableEntity},
 		{name: "email exists", err: appauth.ErrEmailAlreadyExists, wantStatus: http.StatusConflict},
 		{name: "unexpected", err: errors.New("database unavailable"), wantStatus: http.StatusInternalServerError},
 	}
@@ -180,7 +184,7 @@ func TestRegisterMapsApplicationErrors(t *testing.T) {
 			service := &authServiceStub{registerErr: test.err}
 			handler := NewHandler(service, nil)
 			request := httptest.NewRequest(http.MethodPost, "/api/v1/auth/register", bytes.NewBufferString(
-				`{"email":"user@example.com","password":"password123"}`,
+				`{"email":"user@example.com","password":"password123","age":18}`,
 			))
 			response := httptest.NewRecorder()
 

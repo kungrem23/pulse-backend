@@ -25,6 +25,7 @@ type userRepositoryStub struct {
 func (r *userRepositoryStub) Create(_ context.Context, user domain.User) (domain.User, error) {
 	r.createCalls++
 	r.createInput = user
+	r.createdUser.Age = user.Age
 	return r.createdUser, r.createErr
 }
 
@@ -112,6 +113,10 @@ func (i *tokenIssuerStub) Issue(subject string, principal security.PrincipalType
 
 func (i *tokenIssuerStub) Verify(string, security.TokenType) (security.Claims, error) {
 	return security.Claims{}, security.ErrInvalidToken
+}
+
+func (i *tokenIssuerStub) IssueForSession(subject string, principal security.PrincipalType, _ string) (security.TokenPair, error) {
+	return i.Issue(subject, principal)
 }
 
 func newTestPasswordManager(t *testing.T) *security.PasswordManager {
