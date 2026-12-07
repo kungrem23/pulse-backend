@@ -2,7 +2,7 @@ name: pulse-backend
 
 services:
   backend:
-    image: pulse-backend:local
+    image: ${PULSE_BACKEND_IMAGE:-pulse-backend:local}
     build:
       context: .
       dockerfile: Dockerfile

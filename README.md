@@ -113,7 +113,35 @@ active/closed match без событий новых мэтчей. Перед з
 При запуске backend выполняет возобновляемый scan анкет по текущему словарю,
 сохраняя тексты/аккаунты/admin_hidden. Непроверенные анкеты не публикуются.
 Явная команда — `go run ./cmd/profile-scan` с заранее выбранными DB_*.
-Общего migration runner, deployment, CI, мониторинга и down-миграций нет.
+Общего инструмента миграций, автоматического деплоя, мониторинга и down-миграций нет.
+
+## CI/CD и Docker-образы
+
+[GitHub Actions](.github/workflows/ci-cd.yml) проверяет PR и push в `main` и
+`develop`: форматирование Go, тесты, `go vet`, Compose, интеграционные тесты
+с отдельными PostgreSQL и MinIO и сборку Docker-образа. Только после успешного
+push в `main` workflow публикует в GitHub Container Registry (GHCR) образ
+`ghcr.io/kungrem23/pulse-backend` с тегами `latest` и `sha-<полный SHA коммита>`.
+Публикация использует встроенный `GITHUB_TOKEN` с правом `packages: write`.
+Если пакет уже создан отдельно, в его настройках нужно дать этому репозиторию
+доступ на запись.
+
+Сервер автоматически не обновляется. На настроенном стенде для ручного
+обновления укажите `PULSE_BACKEND_IMAGE=ghcr.io/kungrem23/pulse-backend:sha-<полный SHA коммита>`
+в серверном `.env` и подставьте нужный тег. Если пакет приватный, сначала
+войдите в GHCR с учётными данными, у которых есть право чтения пакета.
+Команда из `pulse-backend`:
+
+```sh
+docker compose --env-file .env --env-file "$HOME/.config/pulse/vapid.env" \
+  up -d --no-build --pull always backend
+curl --fail http://localhost:8080/health/ready
+```
+
+Для этой команды `VAPID_SUBJECT`, адрес фронта и остальные настройки стенда
+должны быть заданы в `.env` или в окружении. Если новый образ требует миграцию,
+перед обновлением проверьте раздел [о миграциях](#миграции-и-прежний-volume):
+CI/CD не применяет SQL к рабочей базе.
 
 ## Проверки и границы приёмки
 
